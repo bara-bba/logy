@@ -100,7 +100,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Rebuilds the star columns: panel, splitter, panel, ... Every panel gets an equal share.</summary>
+    /// <summary>
+    /// Rebuilds the columns: panel, splitter, panel, ..., gap, ghost. Every panel gets an equal star
+    /// share; the ghost column is Auto, so as the ghost's width animates the panels shrink smoothly.
+    /// </summary>
     private void LayoutPanels()
     {
         PanelHost.Children.Clear();
@@ -128,52 +131,155 @@ public partial class MainWindow : Window
             PanelHost.Children.Add(_panels[i]);
         }
 
+        // The ghost always sits in the last column. With no panels it is the whole body.
+        if (Ghost.Parent is Panel owner && !ReferenceEquals(owner, PanelHost))
+        {
+            owner.Children.Remove(Ghost);
+        }
+
+        if (_panels.Count > 0)
+        {
+            PanelHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        }
+
+        PanelHost.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = _panels.Count == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto,
+        });
+        Grid.SetColumn(Ghost, PanelHost.ColumnDefinitions.Count - 1);
+        PanelHost.Children.Add(Ghost);
+
+        SetGhost(_panels.Count == 0, animate: false);
         SizeHost();
-        UpdateEmptyHint();
     }
 
-    /// <summary>Host = visible width, or the panels' minimum total when that is wider.</summary>
+    /// <summary>Host = visible width, or the panels' minimum total (plus the ghost) when that is wider.</summary>
     private void SizeHost()
     {
-        var min = _panels.Count * PanelMin + Math.Max(0, _panels.Count - 1) * SplitterWidth;
+        var ghost = _panels.Count > 0 && Ghost.Visibility == Visibility.Visible ? Ghost.ActualWidth + GhostGap : 0;
+        var min = _panels.Count * PanelMin + Math.Max(0, _panels.Count - 1) * SplitterWidth + ghost;
         var viewport = PanelScroller.ActualWidth;
         PanelHost.Width = Math.Max(min, viewport > 0 ? viewport : min);
     }
 
     private void PanelScroller_SizeChanged(object sender, SizeChangedEventArgs e) => SizeHost();
 
-    private void UpdateEmptyHint()
-    {
-        EmptyHint.Visibility = _panels.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        UpdateAddStrip(Mouse.GetPosition(Body));
-    }
+    // ---- ghost column (section 13): slides in at the right edge, click to add a repo ----
 
-    // ---- + strip: shown only near the right edge (or with no panels / picker open) ----
+    private const double GhostWidth = 200;
+    private const double GhostGap = 6;     // left margin between the last panel and the ghost
+    private const double HotZone = 0;      // reveal only from the 16 px gutter right of Body (not the last panel's scrollbar)
+    private static readonly TimeSpan GhostSlide = TimeSpan.FromMilliseconds(160);
 
-    private const double StripWidth = 38; // 4 px gap + 34 px strip
-    private const double HotZone = 28;    // distance from the right edge that reveals the strip
+    private bool _ghostShown;
+    private System.Windows.Threading.DispatcherTimer? _ghostHide;
 
-    private void Window_PreviewMouseMove(object sender, MouseEventArgs e) => UpdateAddStrip(e.GetPosition(Body));
+    private void UpdateEmptyHint() => UpdateGhost(IsMouseOver ? Mouse.GetPosition(Body) : null);
 
-    private void Window_MouseLeave(object sender, MouseEventArgs e) => UpdateAddStrip(null);
+    private void Window_PreviewMouseMove(object sender, MouseEventArgs e) => UpdateGhost(e.GetPosition(Body));
+
+    private void Window_MouseLeave(object sender, MouseEventArgs e) => UpdateGhost(null);
 
     private void Picker_Closed(object? sender, EventArgs e) =>
-        UpdateAddStrip(IsMouseOver ? Mouse.GetPosition(Body) : null);
+        UpdateGhost(IsMouseOver ? Mouse.GetPosition(Body) : null);
 
-    private void UpdateAddStrip(Point? mouse)
+    /// <summary>
+    /// Reveal when the cursor enters the empty gutter right of the panels; keep it while the
+    /// cursor is over the ghost (or the picker is open); hide half a second after the cursor leaves,
+    /// so a small overshoot does not make it flicker.
+    /// </summary>
+    private void UpdateGhost(Point? mouse)
     {
-        var shown = AddStrip.Visibility == Visibility.Visible;
-        var zone = Body.ActualWidth - (shown ? StripWidth + 10 : HotZone);
-        var near = mouse is { } m && Body.ActualWidth > 0 && m.X >= zone && m.Y >= 0 && m.Y <= Body.ActualHeight + 6;
-        var show = _panels.Count == 0 || Picker.IsOpen || near;
-        if (show == shown)
+        if (_panels.Count == 0)
         {
+            return; // the ghost is the whole body and always shown
+        }
+
+        var reach = _ghostShown ? GhostWidth + GhostGap + 12 : HotZone;
+        var near = mouse is { } m && Body.ActualWidth > 0
+                   && m.X >= Body.ActualWidth - reach && m.X <= Body.ActualWidth + 16
+                   && m.Y >= 0 && m.Y <= Body.ActualHeight + 6;
+
+        if (near || Picker.IsOpen)
+        {
+            _ghostHide?.Stop();
+            if (!_ghostShown)
+            {
+                SetGhost(true, animate: true);
+            }
+
             return;
         }
 
-        AddStrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        AddColumn.Width = new GridLength(show ? StripWidth : 0);
+        if (_ghostShown && _ghostHide is not { IsEnabled: true })
+        {
+            _ghostHide ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500),
+                System.Windows.Threading.DispatcherPriority.Input, (_, _) =>
+                {
+                    _ghostHide!.Stop();
+                    if (!Picker.IsOpen)
+                    {
+                        SetGhost(false, animate: true);
+                    }
+                }, Dispatcher);
+            _ghostHide.Start();
+        }
     }
+
+    private void SetGhost(bool show, bool animate)
+    {
+        _ghostHide?.Stop();
+        _ghostShown = show;
+        Ghost.BeginAnimation(WidthProperty, null);
+        Ghost.Margin = new Thickness(_panels.Count > 0 ? GhostGap : 0, 0, 0, 0);
+
+        if (_panels.Count == 0)
+        {
+            Ghost.Width = double.NaN; // stretch over the whole body
+            Ghost.Visibility = Visibility.Visible;
+            return;
+        }
+
+        animate &= SystemParameters.ClientAreaAnimation; // respects "show animations in Windows" off
+        var from = Ghost.Visibility == Visibility.Visible && !double.IsNaN(Ghost.Width) ? Ghost.ActualWidth : 0;
+        var to = show ? GhostWidth : 0;
+        Ghost.Visibility = Visibility.Visible;
+
+        if (!animate)
+        {
+            Ghost.Width = to;
+            Ghost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            SizeHost();
+            return;
+        }
+
+        var anim = new System.Windows.Media.Animation.DoubleAnimation(from, to, GhostSlide)
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        anim.Completed += (_, _) =>
+        {
+            if (_ghostShown == show)
+            {
+                Ghost.BeginAnimation(WidthProperty, null);
+                Ghost.Width = to;
+                Ghost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                SizeHost();
+            }
+        };
+        Ghost.BeginAnimation(WidthProperty, anim);
+    }
+
+    private void Ghost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SizeHost();
+        if (_ghostShown && PanelHost.Width > PanelScroller.ViewportWidth + 1)
+        {
+            PanelScroller.ScrollToRightEnd(); // panels at their minimum: bring the ghost into view
+        }
+    }
+
+    private void Ghost_Click(object sender, MouseButtonEventArgs e) => Picker.IsOpen = !Picker.IsOpen;
 
     private void SaveOpenRepos()
     {
@@ -259,8 +365,6 @@ public partial class MainWindow : Window
     }
 
     // ---- + picker ----
-
-    private void Add_Click(object sender, RoutedEventArgs e) => Picker.IsOpen = !Picker.IsOpen;
 
     private void Picker_Opened(object? sender, EventArgs e)
     {

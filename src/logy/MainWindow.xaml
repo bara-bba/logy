@@ -37,30 +37,34 @@
             </StackPanel>
         </Grid>
 
-        <!-- Body: panels as columns, then the + strip. -->
-        <!-- The + strip is hidden (width 0) until the cursor nears the right edge; see ShowAddStrip. -->
-        <Grid x:Name="Body" Grid.Row="1" Margin="6,0,6,6">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="AddColumn" Width="0" />
-            </Grid.ColumnDefinitions>
+        <!-- Body: panels as columns, then the ghost column. -->
+        <!-- Right margin 16: an empty gutter (outside the 6 px resize border) that reveals the ghost. -->
+        <Grid x:Name="Body" Grid.Row="1" Margin="6,0,16,6">
             <!-- Panels share the width as star columns with splitters between them; the host
                  grows past the window (horizontal scroll) only when panels hit their 220 px minimum. -->
             <ScrollViewer x:Name="PanelScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                           SizeChanged="PanelScroller_SizeChanged">
                 <Grid x:Name="PanelHost" HorizontalAlignment="Left" />
             </ScrollViewer>
-            <TextBlock x:Name="EmptyHint" Text="Press + to add a repo" Foreground="{StaticResource Brush.TextTertiary}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            <!-- Ghost column (section 13): a dashed placeholder for the next panel. It lives as the last
+                 column of PanelHost (MainWindow.xaml.cs adds it), slides in when the cursor reaches
+                 the right edge, and opens the picker on click. With no panels it fills the body. -->
+            <Grid x:Name="Ghost" Visibility="Collapsed" Cursor="Hand" Background="Transparent" ClipToBounds="True"
+                  MouseLeftButtonUp="Ghost_Click" SizeChanged="Ghost_SizeChanged" ToolTip="Add repo">
+                <Rectangle x:Name="GhostOutline" RadiusX="6" RadiusY="6" StrokeThickness="1.5" StrokeDashArray="4 3"
+                           Stroke="{StaticResource Brush.TextTertiary}" Fill="Transparent" />
+                <StackPanel x:Name="GhostLabel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource Brush.Accent}" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource Font.Icons}" FontSize="14"
+                                   Foreground="{DynamicResource Brush.OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="add repo" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
 
-            <Border x:Name="AddStrip" Grid.Column="1" Background="{StaticResource Brush.Card}" CornerRadius="6" Margin="4,0,0,0"
-                    Visibility="Collapsed">
-                <Button x:Name="AddButton" Style="{StaticResource AccentIconButton}" Content="&#xE710;" ToolTip="Add repo"
-                        VerticalAlignment="Center" Click="Add_Click" />
-            </Border>
-
-            <Popup x:Name="Picker" PlacementTarget="{Binding ElementName=AddButton}" Placement="Left" StaysOpen="False"
-                   AllowsTransparency="True" Opened="Picker_Opened" Closed="Picker_Closed" HorizontalOffset="-6">
+            <Popup x:Name="Picker" PlacementTarget="{Binding ElementName=Ghost}" Placement="Center" StaysOpen="False"
+                   AllowsTransparency="True" Opened="Picker_Opened" Closed="Picker_Closed">
                 <Border Width="280" Height="400" Background="{StaticResource Brush.Card}" CornerRadius="6" Padding="6">
                     <DockPanel>
                         <TextBox x:Name="PickerFilter" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="PickerFilter_TextChanged"

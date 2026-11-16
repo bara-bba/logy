@@ -37,9 +37,11 @@ def render(size, tile, fg, bold=False):
     pad = 40 * s
     d.rounded_rectangle((pad, pad, big - pad, big - pad), radius=200 * s, fill=tile)
 
-    stroke = (80 if bold else 40) * s
-    r = (100 if bold else 62) * s
-    xm, xb = (350 if bold else 360) * s, (690 if bold else 664) * s
+    # Same geometry at every size; small sizes only get slightly heavier
+    # strokes and dots (same proportions) so they survive downscaling.
+    stroke = (52 if bold else 40) * s
+    r = (72 if bold else 62) * s
+    xm, xb = 360 * s, 664 * s
     top, bot, mid = 240 * s, 784 * s, 512 * s
 
     def line(pts):

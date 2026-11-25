@@ -23,6 +23,11 @@ public partial class App : Application
 
     public static Logy.Core.Pulls.PullRequestService Pulls { get; } = new(Git);
 
+    /// <summary>Asana tickets through the MCP server in settings; the server runs only during a click's work.</summary>
+    public static Logy.Core.Asana.AsanaService Asana { get; } = new(
+        async ct => await Logy.Core.Asana.McpClient.StartAsync(Settings.AsanaMcpCommand, Settings.AsanaMcpArgs, ct),
+        () => Settings.AsanaBoard);
+
     /// <summary>False when <c>git --version</c> failed at startup.</summary>
     public static bool GitAvailable { get; private set; } = true;
 

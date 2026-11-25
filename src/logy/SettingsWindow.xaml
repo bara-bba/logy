@@ -1,7 +1,7 @@
 <Window x:Class="Logy.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="logy settings" Width="420" Height="520" ResizeMode="NoResize"
+        Title="logy settings" Width="420" Height="660" ResizeMode="NoResize"
         WindowStyle="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource Brush.App}" Foreground="{StaticResource Brush.TextPrimary}"
         FontFamily="Segoe UI" FontSize="12" KeyDown="Window_KeyDown">
@@ -51,6 +51,16 @@
                 <TextBlock Text="Selected colour" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center" />
                 <TextBox x:Name="TreeBox" Width="90" Margin="8,0,0,0" FontFamily="{StaticResource Font.Mono}" TextChanged="TreeBox_TextChanged" />
             </StackPanel>
+
+            <TextBlock Text="ASANA BOARD" Style="{StaticResource Section}" />
+            <TextBox x:Name="AsanaBoardBox" LostKeyboardFocus="Asana_LostKeyboardFocus"
+                     ToolTip="Board project link or GID. Tickets are tasks named [KEY] title; empty turns the link off." />
+            <TextBlock Text="Asana MCP server (command, arguments)" Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" Margin="0,8,0,4" />
+            <DockPanel>
+                <TextBox x:Name="AsanaCommandBox" DockPanel.Dock="Left" Width="90" Margin="0,0,6,0" FontFamily="{StaticResource Font.Mono}"
+                         LostKeyboardFocus="Asana_LostKeyboardFocus" />
+                <TextBox x:Name="AsanaArgsBox" FontFamily="{StaticResource Font.Mono}" LostKeyboardFocus="Asana_LostKeyboardFocus" />
+            </DockPanel>
         </StackPanel>
     </DockPanel>
 </Window>

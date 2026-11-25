@@ -25,6 +25,35 @@ public partial class SettingsWindow : Window
         _syncing = false;
         BuildAccentSwatches();
         BuildTree();
+        AsanaBoardBox.Text = App.Settings.AsanaBoard;
+        AsanaCommandBox.Text = App.Settings.AsanaMcpCommand;
+        AsanaArgsBox.Text = App.Settings.AsanaMcpArgs;
+    }
+
+    // ---- Asana ----
+
+    private void Asana_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => SaveAsana();
+
+    private void SaveAsana()
+    {
+        var board = AsanaBoardBox.Text.Trim();
+        var command = AsanaCommandBox.Text.Trim();
+        var args = AsanaArgsBox.Text.Trim();
+        if (command.Length == 0)
+        {
+            command = Logy.Core.Config.LogySettings.DefaultAsanaMcpCommand;
+            AsanaCommandBox.Text = command;
+        }
+
+        if (board != App.Settings.AsanaBoard || command != App.Settings.AsanaMcpCommand || args != App.Settings.AsanaMcpArgs)
+        {
+            App.UpdateSettings(s =>
+            {
+                s.AsanaBoard = board;
+                s.AsanaMcpCommand = command;
+                s.AsanaMcpArgs = args;
+            });
+        }
     }
 
     private static Brush B(string hex) => App.Brush(hex);
@@ -256,6 +285,7 @@ public partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         SaveRoot();
+        SaveAsana();
         base.OnClosed(e);
     }
 }

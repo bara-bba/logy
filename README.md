@@ -10,6 +10,21 @@ with one-click **Fetch**, **Pull** (fast-forward only) and **Push** per repo.
 - Runs your own `git.exe`, so GitHub and CodeCommit (`git-remote-codecommit`) remotes work as in a terminal.
 - Nothing runs in the background: closing the window quits logy.
 
+## Asana tickets
+
+Set **Settings → Asana board** to the board's link. Tickets are Asana tasks named `[KEY] title`
+and the board's columns are the workflow (Backlog, To Do, In Progress, In Review, Done).
+
+- A commit line `asana: DEMO-2` or `closes: DEMO-4` shows ticket chips in the commit details.
+  Click a chip to open the ticket. **Send to Asana** comments the commit, with a link to its
+  CodeCommit or GitHub page, and moves `asana:` tickets to In Progress and `closes:` tickets to In Review.
+  Sent commits are kept in `.git/asana-posted`, so each commit is sent once.
+- Creating a pull request offers to move its tickets to In Review; merging offers Done. Keys come from
+  the PR title, description and the commits it brings. Tickets only move right, never back.
+- logy talks to Asana through enterprise-asana-mcp (Midway login, no token in logy). The server starts
+  for each click and stops after it. Default command: `node "%USERPROFILE%\enterprise-asana-mcp\dist\index.js"`.
+  If it says the Midway login expired, run `mwinit` in a Windows terminal.
+
 Design: `docs/designs/2026-11-09-logy-v0.1.md`.
 
 ## Build

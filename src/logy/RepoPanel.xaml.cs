@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Logy.Core.Asana;
 using Logy.Core.Git;
 using Logy.Core.Graph;
 using Logy.Core.Pulls;
@@ -55,6 +56,10 @@ public partial class RepoPanel : UserControl
     private readonly PullSource? _pullSource;
     private bool _pullsLoading;
     private bool _pullBusy;
+
+    private CommitRowViewModel? _ticketRow;
+    private IReadOnlyList<TicketRef> _ticketRefs = [];
+    private bool _asanaBusy;
 
     public RepoPanel(RepoInfo repo)
     {
@@ -749,6 +754,16 @@ public partial class RepoPanel : UserControl
             }
 
             return r;
+        }, async created =>
+        {
+            if (created.Pull is not { } pr)
+            {
+                return;
+            }
+
+            var keys = await PullKeysAsync(remote, input.Source, input.Target, input.Title, input.Description);
+            await PullTicketsAsync(keys, AsanaService.InReview,
+                AsanaComments.PullCreated(Repo.Name, pr.Id, input.Title, input.Source, input.Target, pr.WebUrl));
         });
     }
 
@@ -790,6 +805,9 @@ public partial class RepoPanel : UserControl
             return;
         }
 
+        var mergeKeys = PullRemote is { } pullRemote
+            ? await PullKeysAsync(pullRemote, pr.SourceBranch, pr.TargetBranch, pr.Title, pr.Description)
+            : TicketRefs.Keys([pr.Title, pr.Description]);
         var merged = false;
         await PullActionAsync("merging…", async ct =>
         {
@@ -805,6 +823,12 @@ public partial class RepoPanel : UserControl
             return r;
         });
 
+        if (merged)
+        {
+            await PullTicketsAsync(mergeKeys, AsanaService.Done,
+                AsanaComments.PullMerged(Repo.Name, pr.Id, pr.Title, pr.TargetBranch, pr.WebUrl));
+        }
+
         if (merged && HasRemote)
         {
             // Bring the merge into the tree.
@@ -813,8 +837,10 @@ public partial class RepoPanel : UserControl
     }
 
     /// <summary>One pull request write at a time per panel; failures go to the error bar.</summary>
-    private async Task PullActionAsync(string busyText, Func<CancellationToken, Task<PullActionResult>> action)
+    private async Task PullActionAsync(string busyText, Func<CancellationToken, Task<PullActionResult>> action,
+        Func<PullActionResult, Task>? afterOk = null)
     {
+        PullActionResult? ok = null;
         _pullBusy = true;
         SetPullActionsEnabled(false);
         PullStatus.Text = busyText;
@@ -824,6 +850,7 @@ public partial class RepoPanel : UserControl
             if (r.Ok)
             {
                 ClearFailure();
+                ok = r;
             }
             else
             {
@@ -838,6 +865,11 @@ public partial class RepoPanel : UserControl
         {
             _pullBusy = false;
             SetPullActionsEnabled(true);
+        }
+
+        if (ok is not null && afterOk is not null)
+        {
+            await afterOk(ok);
         }
     }
 
@@ -877,6 +909,7 @@ public partial class RepoPanel : UserControl
         DetailsPane.Visibility = Visibility.Visible;
         DetailsMessage.Text = "loading…";
         DetailsFiles.Text = "";
+        TicketBar.Visibility = Visibility.Collapsed;
         try
         {
             var hash = row.Hash;
@@ -889,6 +922,10 @@ public partial class RepoPanel : UserControl
             }
 
             DetailsMessage.Text = msg.Ok ? msg.StdOut.Trim() : GitErrors.Friendly(msg, Repo.Remote);
+            if (msg.Ok)
+            {
+                ShowTickets(row, msg.StdOut, cts.Token);
+            }
             DetailsFiles.Text = files.Ok
                 ? string.Join('\n', files.StdOut.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
                     .Select(l => l.Replace('\t', ' ')))
@@ -900,6 +937,169 @@ public partial class RepoPanel : UserControl
         catch (System.ComponentModel.Win32Exception ex)
         {
             DetailsMessage.Text = ex.Message;
+        }
+    }
+
+    // ---- Asana tickets ----
+
+    /// <summary>Ticket chips and "Send to Asana" for a commit whose message has asana:/closes: lines.</summary>
+    private void ShowTickets(CommitRowViewModel row, string message, CancellationToken ct)
+    {
+        _ticketRow = row;
+        _ticketRefs = TicketRefs.Parse(message);
+        TicketChips.Children.Clear();
+        TicketStatus.Text = "";
+        if (_ticketRefs.Count == 0 || !App.Asana.Enabled || ct.IsCancellationRequested)
+        {
+            TicketBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        foreach (var r in _ticketRefs)
+        {
+            var key = r.Key;
+            var b = new Button
+            {
+                Content = r.Verb == TicketVerb.Close ? key + " ✓" : key,
+                Style = (Style)FindResource("TextButton"),
+                Height = 22,
+                Margin = new Thickness(0, 0, 4, 0),
+                ToolTip = r.Verb == TicketVerb.Close ? $"closes {key}: open it in Asana" : $"open {key} in Asana",
+            };
+            b.Click += async (_, _) => await OpenTicketAsync(key);
+            TicketChips.Children.Add(b);
+        }
+
+        var sent = PostedCommits.Load(Repo.GitDir).Contains(row.Hash);
+        SendTicketsButton.Content = sent ? "Sent" : "Send to Asana";
+        SendTicketsButton.ToolTip = sent
+            ? "already commented on its tickets"
+            : "Comment this commit on its tickets and move them on the board";
+        SendTicketsButton.IsEnabled = !sent && !_asanaBusy;
+        TicketBar.Visibility = Visibility.Visible;
+    }
+
+    private async Task OpenTicketAsync(string key)
+    {
+        if (_asanaBusy)
+        {
+            return;
+        }
+
+        await AsanaJobAsync($"finding {key}…", async ct =>
+        {
+            var found = await App.Asana.ResolveAsync([key], ct);
+            if (!found.TryGetValue(key, out var t) || !t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{key} not found on Asana";
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(t.Url) { UseShellExecute = true });
+            return "";
+        });
+    }
+
+    private async void SendTickets_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ticketRow is not { Row: { } graphRow } row || _ticketRefs.Count == 0 || _asanaBusy)
+        {
+            return;
+        }
+
+        var refs = _ticketRefs;
+        var plan = string.Join("\n", refs.Select(r =>
+            $"{r.Key} → {(r.Verb == TicketVerb.Close ? AsanaService.InReview : AsanaService.InProgress)}"));
+        if (MessageBox.Show(Window.GetWindow(this)!, $"Comment commit {row.ShortHash} on Asana and move:\n\n{plan}", "logy",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var url = CommitLinks.CommitUrl(_pullSource, row.Hash);
+        if (url is not null)
+        {
+            var onRemote = await GitAsync(["branch", "-r", "--contains", row.Hash], false, _life.Token);
+            if (onRemote.Ok && onRemote.StdOut.Trim().Length == 0
+                && MessageBox.Show(Window.GetWindow(this)!,
+                    $"{row.ShortHash} is not pushed yet, so its {CommitLinks.HostName(_pullSource)} link will not open until you push. Send anyway?",
+                    "logy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        var html = AsanaComments.Commit(Repo.Name, row.ShortHash, row.Subject, graphRow.Commit.Author, url, CommitLinks.HostName(_pullSource));
+        var updates = refs.Select(r => new TicketUpdate(r.Key, html,
+            r.Verb == TicketVerb.Close ? AsanaService.InReview : AsanaService.InProgress)).ToList();
+        await AsanaJobAsync("sending to Asana…", async ct =>
+        {
+            var outcome = await App.Asana.UpdateAsync(updates, ct);
+            if (outcome.Done.Count > 0)
+            {
+                PostedCommits.Add(Repo.GitDir, row.Hash);
+                if (ReferenceEquals(_ticketRow, row))
+                {
+                    SendTicketsButton.Content = "Sent";
+                }
+            }
+
+            return outcome.Ok ? "sent: " + outcome.Summary : throw new AsanaException(outcome.Summary);
+        });
+    }
+
+    /// <summary>Ticket keys of a pull request: its title, description and the commits it brings.</summary>
+    private async Task<IReadOnlyList<string>> PullKeysAsync(string remote, string source, string target, string title, string description)
+    {
+        var log = await GitAsync(["log", "--format=%B", $"{remote}/{target}..{remote}/{source}"], false, _life.Token);
+        return TicketRefs.Keys([title, description, log.Ok ? log.StdOut : ""]);
+    }
+
+    /// <summary>After a pull request is created or merged: asks, then comments the link and moves the tickets.</summary>
+    private async Task PullTicketsAsync(IReadOnlyList<string> keys, string column, string html)
+    {
+        if (keys.Count == 0 || !App.Asana.Enabled || _shutdown)
+        {
+            return;
+        }
+
+        if (MessageBox.Show(Window.GetWindow(this)!,
+                $"Move {string.Join(", ", keys)} to {column} on Asana and comment the pull request link?", "logy",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var updates = keys.Select(k => new TicketUpdate(k, html, column)).ToList();
+        await AsanaJobAsync("updating Asana…", async ct =>
+        {
+            var outcome = await App.Asana.UpdateAsync(updates, ct);
+            return outcome.Ok ? "Asana: " + outcome.Summary : throw new AsanaException(outcome.Summary);
+        }, PullStatus);
+    }
+
+    /// <summary>One Asana job per panel. The job returns a status line; failures go to the error bar.</summary>
+    private async Task AsanaJobAsync(string busyText, Func<CancellationToken, Task<string>> job, TextBlock? status = null)
+    {
+        status ??= TicketStatus;
+        _asanaBusy = true;
+        SendTicketsButton.IsEnabled = false;
+        status.Text = busyText;
+        try
+        {
+            status.Text = await job(_life.Token);
+        }
+        catch (AsanaException ex)
+        {
+            status.Text = "";
+            ShowError(ex.Message, ex.Message, null);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _asanaBusy = false;
+            SendTicketsButton.IsEnabled = SendTicketsButton.Content as string != "Sent";
         }
     }
 

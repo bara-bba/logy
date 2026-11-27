@@ -22,8 +22,9 @@ and the board's columns are the workflow (Backlog, To Do, In Progress, In Review
 - Creating a pull request offers to move its tickets to In Review; merging offers Done. Keys come from
   the PR title, description and the commits it brings. Tickets only move right, never back.
 - logy talks to Asana through enterprise-asana-mcp (Midway login, no token in logy). The server starts
-  for each click and stops after it. Default command: `node "%USERPROFILE%\enterprise-asana-mcp\dist\index.js"`.
-  If it says the Midway login expired, run `mwinit` in a Windows terminal.
+  for each click and stops after it. Default command: `wsl.exe -d AmazonWSL -- bash -ic enterprise-asana-mcp`
+  (the WSL toolbox server; the Windows copy fails its Midway step). If it says the Midway login expired,
+  run `mwinit` in WSL.
 
 Design: `docs/designs/2026-11-09-logy-v0.1.md`.
 

@@ -34,9 +34,13 @@ public sealed class LogySettings
     /// <summary>Arguments for <see cref="AsanaMcpCommand"/>.</summary>
     public string AsanaMcpArgs { get; set; } = DefaultAsanaMcpArgs;
 
-    public const string DefaultAsanaMcpCommand = "node";
+    /// <summary>
+    /// The WSL toolbox server: its Midway login works where the Windows copy fails. An interactive
+    /// shell loads ~/.bashrc, so node (nvm) and mcscli (~/.toolbox/bin) are on PATH.
+    /// </summary>
+    public const string DefaultAsanaMcpCommand = "wsl.exe";
 
-    public const string DefaultAsanaMcpArgs = "\"%USERPROFILE%\\enterprise-asana-mcp\\dist\\index.js\"";
+    public const string DefaultAsanaMcpArgs = "-d AmazonWSL -- bash -ic enterprise-asana-mcp";
 
     public bool AlwaysOnTop { get; set; }
 

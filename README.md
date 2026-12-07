@@ -12,8 +12,11 @@ with one-click **Fetch**, **Pull** (fast-forward only) and **Push** per repo.
 
 ## Asana tickets
 
-Set **Settings → Asana board** to the board's link. Tickets are Asana tasks named `[KEY] title`
-and the board's columns are the workflow (Backlog, To Do, In Progress, In Review, Done).
+Set **Settings → Asana portfolio** to the portfolio's link (several links may be listed). Every
+project in it whose description says `Key prefix IBOT` holds the `IBOT-n` tickets, so each repo has
+its own project. Tickets are Asana tasks named `[KEY] title`, and each project's board columns are the
+workflow (Backlog, To Do, In Progress, In Review, Done). A single board link also works. Moving a
+ticket to Done also marks it complete.
 
 - A commit line `asana: DEMO-2` or `closes: DEMO-4` shows ticket chips in the commit details.
   Click a chip to open the ticket. **Send to Asana** comments the commit, with a link to its

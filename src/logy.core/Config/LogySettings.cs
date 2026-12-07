@@ -25,7 +25,7 @@ public sealed class LogySettings
     /// <summary>Full paths of the open panels, left to right.</summary>
     public List<string> OpenRepos { get; set; } = [];
 
-    /// <summary>Asana board (project link or GID) for ticket links. Empty turns the Asana link off.</summary>
+    /// <summary>Asana portfolio link(s), or one board link, for ticket links. Empty turns the Asana link off.</summary>
     public string AsanaBoard { get; set; } = "";
 
     /// <summary>Program that runs the Asana MCP server. Environment variables are expanded.</summary>

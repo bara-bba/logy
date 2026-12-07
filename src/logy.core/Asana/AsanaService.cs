@@ -18,9 +18,14 @@ public sealed record AsanaOutcome(IReadOnlyList<string> Done, IReadOnlyList<stri
     public string Summary => string.Join("; ", Done.Concat(Problems));
 }
 
+/// <summary>An Asana project tickets live in. <see cref="Prefix"/> null = catch-all board.</summary>
+public sealed record AsanaProject(string Gid, string Name, string? Prefix);
+
 /// <summary>
-/// Jira-style ticket flow on an Asana board, through the enterprise-asana-mcp server.
-/// Tickets are tasks named <c>[KEY] title</c>; the board's sections are the workflow columns.
+/// Jira-style ticket flow on Asana, through the enterprise-asana-mcp server.
+/// Settings name one or more portfolios (or a single board). Every project in a portfolio whose
+/// description says <c>Key prefix IBOT</c> holds the IBOT-n tickets; tickets are tasks named
+/// <c>[KEY] title</c> and the project's board sections are the workflow columns.
 /// Every call here is started by a click; the MCP server runs only for that call.
 /// </summary>
 public sealed partial class AsanaService
@@ -33,46 +38,80 @@ public sealed partial class AsanaService
     public static readonly IReadOnlyList<string> Columns = ["Backlog", "To Do", InProgress, InReview, Done];
 
     private readonly Func<CancellationToken, Task<IAsanaTransport>> _connect;
-    private readonly Func<string?> _board;
+    private readonly Func<string?> _setting;
     private readonly Dictionary<string, AsanaTask> _tasks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _sections = new(StringComparer.OrdinalIgnoreCase);
-    private string? _sectionsBoard;
+    private readonly Dictionary<string, Dictionary<string, string>> _sections = [];
+    private readonly HashSet<string> _listed = [];
+    private List<AsanaProject>? _projects;
+    private string? _projectsFor;
 
     /// <param name="connect">Starts an MCP session (real server, or a fake in tests).</param>
-    /// <param name="board">Board project GID or Asana URL from settings; empty turns the link off.</param>
-    public AsanaService(Func<CancellationToken, Task<IAsanaTransport>> connect, Func<string?> board)
+    /// <param name="setting">Portfolio and/or board links or GIDs from settings; empty turns the link off.</param>
+    public AsanaService(Func<CancellationToken, Task<IAsanaTransport>> connect, Func<string?> setting)
     {
         _connect = connect;
-        _board = board;
+        _setting = setting;
     }
 
-    public bool Enabled => BoardGid(_board()) is not null;
+    public bool Enabled => Targets(_setting()).Count > 0;
+
+    /// <summary>A portfolio or project named in settings.</summary>
+    public sealed record Target(string Gid, bool IsPortfolio);
 
     /// <summary>
-    /// GID from what the user pasted: a bare GID, <c>app.asana.com/1/&lt;ws&gt;/project/&lt;gid&gt;…</c>
-    /// or the older <c>app.asana.com/0/&lt;gid&gt;/list</c>.
+    /// Links or GIDs separated by spaces, commas or new lines. <c>…/portfolio/&lt;gid&gt;…</c> is a portfolio,
+    /// <c>…/project/&lt;gid&gt;</c> and <c>asana.com/0/&lt;gid&gt;</c> are boards; a bare GID is tried as a portfolio first.
     /// </summary>
+    public static IReadOnlyList<Target> Targets(string? input)
+    {
+        var list = new List<Target>();
+        foreach (var part in (input ?? "").Split([' ', ',', ';', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            Match m;
+            if ((m = PortfolioUrlRegex().Match(part)).Success)
+            {
+                list.Add(new Target(m.Groups[1].Value, true));
+            }
+            else if ((m = ProjectUrlRegex().Match(part)).Success || (m = OldUrlRegex().Match(part)).Success)
+            {
+                list.Add(new Target(m.Groups[1].Value, false));
+            }
+            else if (DigitsRegex().IsMatch(part))
+            {
+                list.Add(new Target(part, true));
+            }
+        }
+
+        return list.DistinctBy(t => t.Gid).ToList();
+    }
+
+    /// <summary>Board GID of a single project link, for older settings and tests. Null for portfolios.</summary>
     public static string? BoardGid(string? input)
     {
-        input = input?.Trim();
-        if (string.IsNullOrEmpty(input))
+        var t = Targets(input);
+        if (t.Count == 0)
         {
             return null;
         }
 
-        if (DigitsRegex().IsMatch(input))
-        {
-            return input;
-        }
+        return t[0].IsPortfolio && !DigitsRegex().IsMatch(input!.Trim()) ? null : t[0].Gid;
+    }
 
-        var m = ProjectUrlRegex().Match(input);
-        if (m.Success)
-        {
-            return m.Groups[1].Value;
-        }
+    /// <summary><c>Key prefix IBOT</c> in a project description, else null.</summary>
+    public static string? PrefixIn(string? notes)
+    {
+        var m = PrefixRegex().Match(notes ?? "");
+        return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
+    }
 
-        m = OldUrlRegex().Match(input);
-        return m.Success ? m.Groups[1].Value : null;
+    /// <summary>IBOT for IBOT-12.</summary>
+    public static string PrefixOf(string key) => key.Contains('-') ? key[..key.LastIndexOf('-')].ToUpperInvariant() : key.ToUpperInvariant();
+
+    /// <summary>The projects found, for the settings hint ("10 projects: IBOT, PORTAL, …").</summary>
+    public async Task<IReadOnlyList<AsanaProject>> ProjectsAsync(CancellationToken ct)
+    {
+        await using var s = await _connect(ct);
+        return await LoadProjectsAsync(s, ct, force: true);
     }
 
     /// <summary>Finds tickets by key. Keys that do not exist are left out.</summary>
@@ -98,8 +137,13 @@ public sealed partial class AsanaService
             return new AsanaOutcome(done, problems);
         }
 
-        var board = BoardGid(_board()) ?? throw new AsanaException("Asana: set the board in Settings first");
+        if (!Enabled)
+        {
+            throw new AsanaException("Asana: set the portfolio in Settings first");
+        }
+
         await using var s = await _connect(ct);
+        _listed.Clear(); // fresh columns before moving anything
         await ResolveInAsync(s, updates.Select(u => u.Key).Distinct().ToList(), ct, refresh: true);
         foreach (var u in updates)
         {
@@ -118,12 +162,13 @@ public sealed partial class AsanaService
                 }, ct);
 
                 var moved = "";
-                if (u.Column is { } col && ShouldMove(task.Column, col))
+                var project = (await LoadProjectsAsync(s, ct)) is var ps ? ProjectFor(ps, u.Key) : null;
+                if (u.Column is { } col && project is not null && ShouldMove(task.Column, col))
                 {
-                    var section = await SectionAsync(s, board, col, ct);
+                    var section = await SectionAsync(s, project.Gid, col, ct);
                     if (section is null)
                     {
-                        problems.Add($"board has no \"{col}\" column");
+                        problems.Add($"{project.Name} has no \"{col}\" column");
                     }
                     else
                     {
@@ -132,6 +177,15 @@ public sealed partial class AsanaService
                             ["section_gid"] = section,
                             ["task"] = task.Gid,
                         }, ct);
+                        if (col == Done)
+                        {
+                            await s.CallAsync("asana___UpdateTask", new Dictionary<string, string>
+                            {
+                                ["task_gid"] = task.Gid,
+                                ["completed"] = "true",
+                            }, ct);
+                        }
+
                         _tasks[u.Key] = task with { Column = col };
                         moved = $" → {col}";
                     }
@@ -159,21 +213,93 @@ public sealed partial class AsanaService
     private static int IndexOf(string? column) =>
         column is null ? -1 : Columns.ToList().FindIndex(c => c.Equals(column, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The project for a key: the one with its prefix, else a catch-all board from settings.</summary>
+    public static AsanaProject? ProjectFor(IReadOnlyList<AsanaProject> projects, string key)
+    {
+        var prefix = PrefixOf(key);
+        return projects.FirstOrDefault(p => p.Prefix == prefix) ?? projects.FirstOrDefault(p => p.Prefix is null);
+    }
+
+    private async Task<List<AsanaProject>> LoadProjectsAsync(IAsanaTransport s, CancellationToken ct, bool force = false)
+    {
+        var setting = _setting() ?? "";
+        if (!force && _projects is not null && _projectsFor == setting)
+        {
+            return _projects;
+        }
+
+        var list = new List<AsanaProject>();
+        foreach (var t in Targets(setting))
+        {
+            if (t.IsPortfolio)
+            {
+                JsonNode? items = null;
+                try
+                {
+                    items = await s.CallAsync("asana___GetPortfolioItems", new Dictionary<string, string>
+                    {
+                        ["portfolio_gid"] = t.Gid,
+                        ["opt_fields"] = "name,notes,archived,resource_type",
+                    }, ct);
+                }
+                catch (AsanaException) when (DigitsRegex().IsMatch(setting.Trim()))
+                {
+                    // A bare GID that is not a portfolio: use it as a board.
+                }
+
+                if (items is not null)
+                {
+                    foreach (var p in Data(items))
+                    {
+                        if (p?["resource_type"]?.ToString() is { } rt && rt != "project"
+                            || p?["archived"]?.GetValueKind() == System.Text.Json.JsonValueKind.True)
+                        {
+                            continue;
+                        }
+
+                        if (p?["gid"]?.ToString() is { } gid && PrefixIn(p["notes"]?.ToString()) is { } prefix
+                            && list.All(x => x.Prefix != prefix))
+                        {
+                            list.Add(new AsanaProject(gid, p["name"]?.ToString() ?? gid, prefix));
+                        }
+                    }
+
+                    continue;
+                }
+            }
+
+            if (list.All(x => x.Gid != t.Gid))
+            {
+                list.Add(new AsanaProject(t.Gid, "board", null));
+            }
+        }
+
+        _projects = list;
+        _projectsFor = setting;
+        return list;
+    }
+
     private async Task ResolveInAsync(IAsanaTransport s, IReadOnlyList<string> keys, CancellationToken ct, bool refresh = false)
     {
-        var board = BoardGid(_board());
         var todo = refresh ? keys.ToList() : keys.Where(k => !_tasks.ContainsKey(k)).ToList();
         if (todo.Count == 0)
         {
             return;
         }
 
-        // 1. The board itself: one call gives name, link and column of every top-level ticket.
-        if (board is not null)
+        var projects = await LoadProjectsAsync(s, ct);
+
+        // 1. Each key's own project: one call lists name, link and column of every top-level ticket.
+        foreach (var project in todo.Select(k => ProjectFor(projects, k)).OfType<AsanaProject>().DistinctBy(p => p.Gid).ToList())
         {
+            if (!_listed.Add(project.Gid) && !refresh)
+            {
+                continue;
+            }
+
             var list = await s.CallAsync("asana___GetTasksFromProject", new Dictionary<string, string>
             {
-                ["project_gid"] = board,
+                ["project_gid"] = project.Gid,
                 ["opt_fields"] = "name,permalink_url,memberships.section.name,memberships.project.gid",
             }, ct);
             foreach (var t in Data(list))
@@ -181,13 +307,13 @@ public sealed partial class AsanaService
                 var name = t?["name"]?.ToString();
                 foreach (var key in todo.Where(k => TicketRefs.NameHasKey(name, k)).ToList())
                 {
-                    _tasks[key] = new AsanaTask(key, t!["gid"]!.ToString(), name!, t["permalink_url"]?.ToString() ?? "", ColumnOn(t, board));
+                    _tasks[key] = new AsanaTask(key, t!["gid"]!.ToString(), name!, t["permalink_url"]?.ToString() ?? "", ColumnOn(t, project.Gid));
                     todo.Remove(key);
                 }
             }
         }
 
-        // 2. Subtasks are not listed on the board: search the workspace by key.
+        // 2. Subtasks are not listed on a board: search the workspace by key.
         foreach (var key in todo)
         {
             var hits = await s.CallAsync("asana___AsanaSearch", new Dictionary<string, string>
@@ -209,34 +335,35 @@ public sealed partial class AsanaService
                 ["opt_fields"] = "name,permalink_url,memberships.section.name,memberships.project.gid",
             }, ct);
             var d = details?["data"] ?? hit;
+            var project = ProjectFor(projects, key);
             _tasks[key] = new AsanaTask(key, gid, d["name"]?.ToString() ?? key, d["permalink_url"]?.ToString() ?? "",
-                board is null ? null : ColumnOn(d, board));
+                project is null ? null : ColumnOn(d, project.Gid));
         }
     }
 
-    private async Task<string?> SectionAsync(IAsanaTransport s, string board, string column, CancellationToken ct)
+    private async Task<string?> SectionAsync(IAsanaTransport s, string project, string column, CancellationToken ct)
     {
-        if (_sectionsBoard != board)
+        if (!_sections.TryGetValue(project, out var map))
         {
-            _sections.Clear();
-            var list = await s.CallAsync("asana___GetProjectSections", new Dictionary<string, string> { ["project_gid"] = board }, ct);
+            map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var list = await s.CallAsync("asana___GetProjectSections", new Dictionary<string, string> { ["project_gid"] = project }, ct);
             foreach (var sec in Data(list))
             {
                 if (sec?["name"]?.ToString() is { } n && sec["gid"]?.ToString() is { } g)
                 {
-                    _sections.TryAdd(n.Trim(), g);
+                    map.TryAdd(n.Trim(), g);
                 }
             }
 
-            _sectionsBoard = board;
+            _sections[project] = map;
         }
 
-        return _sections.GetValueOrDefault(column);
+        return map.GetValueOrDefault(column);
     }
 
-    private static string? ColumnOn(JsonNode? task, string board) =>
+    private static string? ColumnOn(JsonNode? task, string project) =>
         (task?["memberships"] as JsonArray ?? [])
-        .Where(m => m?["project"]?["gid"]?.ToString() is null || m["project"]!["gid"]!.ToString() == board)
+        .Where(m => m?["project"]?["gid"]?.ToString() is null || m["project"]!["gid"]!.ToString() == project)
         .Select(m => m?["section"]?["name"]?.ToString())
         .Where(n => n is not null && IndexOf(n) >= 0)
         .OrderByDescending(IndexOf)
@@ -248,11 +375,17 @@ public sealed partial class AsanaService
     [GeneratedRegex(@"^\d+$")]
     private static partial Regex DigitsRegex();
 
+    [GeneratedRegex(@"/portfolio/(\d+)")]
+    private static partial Regex PortfolioUrlRegex();
+
     [GeneratedRegex(@"/project/(\d+)")]
     private static partial Regex ProjectUrlRegex();
 
     [GeneratedRegex(@"asana\.com/0/(\d+)")]
     private static partial Regex OldUrlRegex();
+
+    [GeneratedRegex(@"Key prefix\s+([A-Za-z][A-Za-z0-9]*)")]
+    private static partial Regex PrefixRegex();
 }
 
 /// <summary>Comment text in Asana's rich-text XML (only body, strong, a, code are used).</summary>

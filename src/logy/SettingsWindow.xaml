@@ -52,9 +52,9 @@
                 <TextBox x:Name="TreeBox" Width="90" Margin="8,0,0,0" FontFamily="{StaticResource Font.Mono}" TextChanged="TreeBox_TextChanged" />
             </StackPanel>
 
-            <TextBlock Text="ASANA BOARD" Style="{StaticResource Section}" />
+            <TextBlock Text="ASANA PORTFOLIO" Style="{StaticResource Section}" />
             <TextBox x:Name="AsanaBoardBox" LostKeyboardFocus="Asana_LostKeyboardFocus"
-                     ToolTip="Board project link or GID. Tickets are tasks named [KEY] title; empty turns the link off." />
+                     ToolTip="Portfolio link(s): each project whose description says &quot;Key prefix IBOT&quot; holds the IBOT-n tickets. A single board link also works. Empty turns the link off." />
             <TextBlock Text="Asana MCP server (command, arguments)" Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" Margin="0,8,0,4" />
             <DockPanel>
                 <TextBox x:Name="AsanaCommandBox" DockPanel.Dock="Left" Width="90" Margin="0,0,6,0" FontFamily="{StaticResource Font.Mono}"

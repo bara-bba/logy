@@ -205,6 +205,67 @@ public sealed class AsanaTests
         Assert.Equal(["board has no \"Done\" column"], outcome.Problems);
     }
 
+    // ---- portfolio: one project per repo, found by key prefix ----
+
+    [Theory]
+    [InlineData("https://app.asana.com/0/portfolio/1221182327496783/1221182345493503", "1221182327496783", true)]
+    [InlineData("https://app.asana.com/1/8442528107068/project/1221182388901221/board", "1221182388901221", false)]
+    [InlineData("1221182327496783", "1221182327496783", true)]
+    public void Targets_tell_portfolios_from_boards(string input, string gid, bool portfolio) =>
+        Assert.Equal([new AsanaService.Target(gid, portfolio)], AsanaService.Targets(input));
+
+    [Fact]
+    public void Several_portfolios_can_be_listed() =>
+        Assert.Equal(2, AsanaService.Targets("https://x/portfolio/1/2, https://x/portfolio/3/4\nhttps://x/portfolio/1/9").Count);
+
+    [Theory]
+    [InlineData("Tickets for the trn3-rme-ibot repo. Key prefix IBOT: name tickets [IBOT-n] title.", "IBOT")]
+    [InlineData("no prefix here", null)]
+    public void Prefix_comes_from_the_project_description(string notes, string? prefix) =>
+        Assert.Equal(prefix, AsanaService.PrefixIn(notes));
+
+    private static FakeAsana PortfolioFake() => new FakeAsana()
+        .On("asana___GetPortfolioItems", """
+            {"data":[
+              {"gid":"p1","name":"repo: trn3-rme-ibot","resource_type":"project","notes":"Key prefix IBOT: tickets"},
+              {"gid":"p2","name":"repo: logy","resource_type":"project","notes":"Key prefix LOGY: tickets"},
+              {"gid":"p3","name":"repo: picky","resource_type":"project","archived":true,"notes":"Key prefix PICKY: x"}
+            ]}
+            """)
+        .On("asana___GetTasksFromProject", """
+            {"data":[{"gid":"t1","name":"[IBOT-1] Grey 0/n","permalink_url":"https://a/t1","memberships":[{"project":{"gid":"p1"},"section":{"name":"In Review"}}]}]}
+            """)
+        .On("asana___GetProjectSections", """{"data":[{"gid":"d1","name":"Done"}]}""")
+        .On("asana___CreateTaskStory", """{"data":{}}""")
+        .On("asana___AddTaskToSection", """{"data":{}}""")
+        .On("asana___UpdateTask", """{"data":{}}""")
+        .On("asana___AsanaSearch", """{"data":[]}""");
+
+    [Fact]
+    public async Task Keys_resolve_in_the_project_with_their_prefix()
+    {
+        var fake = PortfolioFake();
+        var svc = Service(fake, board: "https://app.asana.com/0/portfolio/9/1");
+        var found = await svc.ResolveAsync(["IBOT-1", "PICKY-1"], default);
+
+        Assert.Equal("In Review", found["IBOT-1"].Column);
+        Assert.False(found.ContainsKey("PICKY-1"));
+        var list = Assert.Single(fake.Calls, c => c.Tool == "asana___GetTasksFromProject");
+        Assert.Equal("p1", list.Args["project_gid"]);
+    }
+
+    [Fact]
+    public async Task Moving_to_done_also_completes_the_ticket()
+    {
+        var fake = PortfolioFake();
+        var outcome = await Service(fake, board: "https://app.asana.com/0/portfolio/9/1")
+            .UpdateAsync([new TicketUpdate("IBOT-1", "<body>m</body>", AsanaService.Done)], default);
+
+        Assert.Equal(["IBOT-1 → Done"], outcome.Done);
+        Assert.Equal("d1", Assert.Single(fake.Calls, c => c.Tool == "asana___AddTaskToSection").Args["section_gid"]);
+        Assert.Equal("true", Assert.Single(fake.Calls, c => c.Tool == "asana___UpdateTask").Args["completed"]);
+    }
+
     [Fact]
     public void Posted_commits_round_trip()
     {
@@ -251,7 +312,9 @@ public sealed class AsanaTests
             }
 
             Calls.Add((tool, args));
-            return Task.FromResult(JsonNode.Parse(_answers[tool]));
+            return _answers.TryGetValue(tool, out var json)
+                ? Task.FromResult(JsonNode.Parse(json))
+                : throw new AsanaException($"{tool}: not a recognized ID");
         }
 
         public ValueTask DisposeAsync()

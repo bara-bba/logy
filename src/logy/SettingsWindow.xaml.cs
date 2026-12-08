@@ -242,7 +242,7 @@ public partial class SettingsWindow : Window
         {
             Padding = new Thickness(2),
             BorderThickness = new Thickness(2),
-            BorderBrush = selected ? B("#FFFFFF") : Brushes.Transparent,
+            BorderBrush = selected ? (Brush)FindResource("Brush.TextPrimary") : Brushes.Transparent,
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(0, 0, 2, 0),
             Child = inner,

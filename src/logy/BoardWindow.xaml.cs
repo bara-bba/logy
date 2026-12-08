@@ -15,7 +15,7 @@ namespace Logy;
 public partial class BoardWindow : Window
 {
     private const string CardFormat = "logy/card";
-    private const double MinColumn = 200;
+    private const double MinColumn = 150;
     private const double Gap = 8;
 
     /// <summary>Status colours: Backlog grey, To Do blue, In Progress amber, In Review purple, Done green.</summary>
@@ -47,8 +47,20 @@ public partial class BoardWindow : Window
         _tree = new RepoPanel(repo) { InBoard = true };
         _tree.CloseRequested += (_, _) => Close();
         TreeHost.Content = _tree;
+        FitToScreen();
         StateChanged += (_, _) => MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
         Loaded += async (_, _) => await LoadAsync();
+    }
+
+    /// <summary>Opens over most of the current screen so every column fits; the tree takes about a quarter.</summary>
+    private void FitToScreen()
+    {
+        var area = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Floor(area.Width * 0.94));
+        Height = Math.Max(MinHeight, Math.Floor(area.Height * 0.92));
+        Left = area.Left + (area.Width - Width) / 2;
+        Top = area.Top + (area.Height - Height) / 2;
+        TreeColumn.Width = new GridLength(Math.Clamp(Math.Floor(Width * 0.24), 260, 380));
     }
 
     private static Brush StatusBrush(string column) =>

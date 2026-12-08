@@ -71,7 +71,6 @@ public partial class RepoPanel : UserControl
         ChipBorder.Visibility = repo.Remote.Chip.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _pullSource = PullSource.From(repo.Remote);
         PullsToggle.Visibility = _pullSource is null ? Visibility.Collapsed : Visibility.Visible;
-        BoardButton.Visibility = App.Asana.Enabled ? Visibility.Visible : Visibility.Collapsed;
 
         _debounce = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = Debounce };
         _debounce.Tick += (_, _) =>
@@ -106,7 +105,7 @@ public partial class RepoPanel : UserControl
         set
         {
             _inBoard = value;
-            BoardButton.Visibility = !value && App.Asana.Enabled ? Visibility.Visible : Visibility.Collapsed;
+            UpdateHeaderLayout();
         }
     }
 
@@ -352,7 +351,13 @@ public partial class RepoPanel : UserControl
         Dispatcher.BeginInvoke(UpdateHeaderLayout, DispatcherPriority.Loaded);
     }
 
-    private bool _narrowHeader;
+    private const double IconSlot = 30;     // 26 px icon button plus its 2 + 2 px margin
+    private const double TitleReserve = 90; // the title keeps at least this much before buttons overflow
+
+    /// <summary>Header buttons that move into the More menu when the panel is narrow, first to go first.</summary>
+    private Button[] OverflowOrder => [BoardButton, PullButton, FetchButton];
+
+    private readonly HashSet<Button> _overflowed = [];
 
     private void HeaderGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -363,10 +368,10 @@ public partial class RepoPanel : UserControl
     }
 
     /// <summary>
-    /// Narrow mode when the title's natural width plus the buttons' does not fit: the title gets the
-    /// whole first row and the buttons move to a second row. Natural widths come from the children's
-    /// DesiredSize (a horizontal StackPanel measures them unconstrained), so switching modes does not
-    /// change them and the layout cannot flip back and forth.
+    /// Keeps the header on one row. Widths come from the text and fixed button sizes, never from the
+    /// current layout, so hiding a button cannot flip the result back. If the title (up to
+    /// <see cref="TitleReserve"/>) and every button do not fit, Board, then Pull, then Fetch move into
+    /// the More menu. The branch name then trims so the name and the ahead/behind badges stay readable.
     /// </summary>
     private void UpdateHeaderLayout()
     {
@@ -376,23 +381,89 @@ public partial class RepoPanel : UserControl
             return;
         }
 
-        static double Natural(Panel p) =>
-            p.Children.OfType<FrameworkElement>().Where(c => c.Visibility != Visibility.Collapsed).Sum(c => c.DesiredSize.Width);
+        var name = TextWidth(NameText);
+        var chip = ChipBorder.Visibility == Visibility.Visible ? TextWidth(ChipText) + ChipBorder.Padding.Left + ChipBorder.Padding.Right + ChipBorder.Margin.Left : 0;
+        var badges = new[] { AheadText, BehindText, DirtyText, GoneText, DivergedText }.Sum(TextWidth);
+        var branch = TextWidth(BranchText);
+        var title = name + chip + Math.Min(branch, 140) + badges + HeaderTitle.Margin.Right;
 
-        var title = Natural(HeaderTitle);
-        var buttons = HeaderButtons.Children.OfType<FrameworkElement>().Sum(c => c is Panel p ? Natural(p) : c.DesiredSize.Width);
-        var narrow = title + buttons + 8 > available;
-        if (narrow == _narrowHeader)
+        var candidates = OverflowOrder.Where(Allowed).ToList();
+        var fixedWidth = (PullsToggle.Visibility == Visibility.Visible ? PullsToggle.DesiredSize.Width : 0)
+                         + IconSlot /* push */ + IconSlot - 2 /* close */;
+        var keep = candidates.Count;
+        bool Fits(int n, bool more) => Math.Min(title, TitleReserve) + fixedWidth + (n + (more ? 1 : 0)) * IconSlot <= available;
+        if (keep > 0 && !Fits(keep, false))
         {
-            return;
+            while (keep > 0 && !Fits(keep, true))
+            {
+                keep--;
+            }
+
+            keep = Math.Min(keep, candidates.Count - 1); // the More button needs at least one item
         }
 
-        _narrowHeader = narrow;
-        HeaderRow2.Height = new GridLength(narrow ? 32 : 0);
-        Grid.SetRow(HeaderButtons, narrow ? 1 : 0);
-        Grid.SetColumn(HeaderButtons, narrow ? 0 : 1);
-        Grid.SetColumnSpan(HeaderButtons, narrow ? 2 : 1);
-        Grid.SetColumnSpan(HeaderTitle, narrow ? 2 : 1);
+        _overflowed.Clear();
+        foreach (var b in OverflowOrder)
+        {
+            var shown = Allowed(b) && candidates.IndexOf(b) >= candidates.Count - keep;
+            b.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            if (Allowed(b) && !shown)
+            {
+                _overflowed.Add(b);
+            }
+        }
+
+        MoreButton.Visibility = _overflowed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // Space left for the branch name once the buttons, name, chip and badges are placed.
+        var buttons = fixedWidth + (keep + (_overflowed.Count > 0 ? 1 : 0)) * IconSlot;
+        var room = available - buttons - name - chip - badges - BranchText.Margin.Left - HeaderTitle.Margin.Right;
+        BranchText.Visibility = room >= 24 && BranchText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BranchText.MaxWidth = Math.Clamp(room, 24, 140);
+    }
+
+    /// <summary>A header button that applies to this panel (Board needs Asana and a panel outside a board).</summary>
+    private bool Allowed(Button b) => b == BoardButton ? !_inBoard && App.Asana.Enabled : true;
+
+    /// <summary>Natural width of a one-line text block plus its margins; 0 when hidden or empty.</summary>
+    private double TextWidth(TextBlock t)
+    {
+        if (t.Visibility == Visibility.Collapsed && t != BranchText || t.Text.Length == 0)
+        {
+            return 0;
+        }
+
+        var ft = new FormattedText(t.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, t.Foreground,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        return Math.Ceiling(ft.WidthIncludingTrailingWhitespace) + t.Margin.Left + t.Margin.Right;
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = PlacementMode.Bottom };
+        foreach (var b in OverflowOrder.Where(_overflowed.Contains))
+        {
+            var (glyph, label, handler) = b == BoardButton ? ("\uE8A9", "Asana board", (RoutedEventHandler)Board_Click)
+                : b == PullButton ? ("\uE896", "Pull (fast-forward only)", Pull_Click)
+                : ("\uE895", "Fetch", (RoutedEventHandler)Fetch_Click);
+            menu.Items.Add(MenuEntry(glyph, label, b.IsEnabled || b == BoardButton, handler));
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>A context menu item with a Segoe Fluent glyph.</summary>
+    private MenuItem MenuEntry(string glyph, string label, bool enabled, RoutedEventHandler click)
+    {
+        var item = new MenuItem
+        {
+            Header = label,
+            IsEnabled = enabled,
+            Icon = new TextBlock { Text = glyph, Style = (Style)FindResource("Glyph") },
+        };
+        item.Click += click;
+        return item;
     }
 
     private static void SetBadge(TextBlock t, string? text)
@@ -407,10 +478,11 @@ public partial class RepoPanel : UserControl
         var idle = RunningCommand is null && App.GitAvailable;
         FetchButton.IsEnabled = idle && HasRemote;
         PullButton.IsEnabled = idle && HasRemote && !s.IsDetached && s.HasUpstream;
+        MoreButton.IsEnabled = !ReferenceEquals(_spinningButton, MoreButton);
 
         var up = Upstream;
         var localUpstream = up is { Remote: "." };
-        PushButton.ToolTip = localUpstream ? "upstream is a local branch" : "Push";
+        PushButton.ToolTip = localUpstream ? "Upstream is a local branch" : "Push";
         PushButton.IsEnabled = idle && HasRemote && !s.IsDetached && s.Branch is not null && s.HeadHash is not null
                                && !localUpstream && !(s.HasUpstream && s.Ahead == 0);
     }
@@ -468,7 +540,7 @@ public partial class RepoPanel : UserControl
         }
 
         RunningCommand = name;
-        StartSpinner(button);
+        StartSpinner(Shown(button));
         UpdateButtons();
         GitResult? result = null;
         await RunJobAsync(async ct =>
@@ -498,13 +570,16 @@ public partial class RepoPanel : UserControl
                 }
 
                 var full = GitErrors.CleanStdErr(result.StdErr).Trim();
-                ShowError(friendly, full.Length == 0 ? friendly : full, button);
+                ShowError(friendly, full.Length == 0 ? friendly : full, Shown(button));
             }
         }
 
         UpdateButtons();
         return result?.Ok == true;
     }
+
+    /// <summary>The button itself, or More while it sits in the overflow menu.</summary>
+    private Button Shown(Button button) => _overflowed.Contains(button) ? MoreButton : button;
 
     private void StartSpinner(Button button)
     {
@@ -617,10 +692,13 @@ public partial class RepoPanel : UserControl
             var rows = result.Pulls.Select(p => new PullRowViewModel(p, now)).ToList();
             PullList.ItemsSource = rows;
             PullList.SelectedItem = rows.FirstOrDefault(r => r.Pull.Id == keep);
-            PullsToggleText.Text = result.Error is null && result.Pulls.Count > 0 ? $"PR {result.Pulls.Count}" : "PR";
+            var count = result.Error is null && result.Pulls.Count > 0 ? result.Pulls.Count.ToString() : "";
+            PullsToggleText.Text = count;
+            PullsToggleText.Visibility = count.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             PullsToggle.ToolTip = result.Error is null
-                ? $"{result.Pulls.Count} open pull request{(result.Pulls.Count == 1 ? "" : "s")}"
-                : "pull requests: " + result.Error;
+                ? result.Pulls.Count == 0 ? "Pull requests: none open" : $"Pull requests: {result.Pulls.Count} open"
+                : "Pull requests: " + result.Error;
+            _ = Dispatcher.BeginInvoke(UpdateHeaderLayout, DispatcherPriority.Loaded);
             SetPullMessage(result.Error ?? (result.Pulls.Count == 0 ? "no open pull requests" : null));
         }
         catch (OperationCanceledException)

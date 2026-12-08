@@ -55,48 +55,48 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Header. Wide: title left, buttons right on one 36 px row. Narrow (title and
-                     buttons do not fit side by side): title on its own row, buttons below. -->
+                <!-- Header: one 36 px row. Title left (name, chip, branch, badges; the branch trims first),
+                     buttons right. When the panel is too narrow for both, Board, Pull and Fetch move into
+                     the "More" menu (UpdateHeaderLayout), so the buttons never wrap or stack. -->
                 <Border Background="{StaticResource Brush.Header}" CornerRadius="6,6,0,0">
-                    <Grid x:Name="HeaderGrid" Margin="8,0,5,0" SizeChanged="HeaderGrid_SizeChanged">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="36" />
-                            <RowDefinition x:Name="HeaderRow2" Height="0" />
-                        </Grid.RowDefinitions>
+                    <Grid x:Name="HeaderGrid" Height="36" Margin="10,0,5,0" SizeChanged="HeaderGrid_SizeChanged">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <DockPanel x:Name="HeaderButtons" Grid.Column="1" VerticalAlignment="Center" LastChildFill="False">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Close panel" Margin="2,0,0,0" Click="Close_Click" />
-                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                            <Button x:Name="BoardButton" Style="{StaticResource TextButton}" Height="26" Padding="8,0" Margin="2,0"
-                                    Content="Board" ToolTip="Open the Asana board next to this tree; drop commits on cards"
-                                    Click="Board_Click" Visibility="Collapsed" />
-                            <ToggleButton x:Name="PullsToggle" Style="{StaticResource PanelToggle}" Margin="2,0" ToolTip="Open pull requests"
+                        <StackPanel x:Name="HeaderButtons" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BoardButton" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="2,0"
+                                    ToolTip="Asana board: drop commits on its cards" Click="Board_Click" Visibility="Collapsed" />
+                            <ToggleButton x:Name="PullsToggle" Style="{StaticResource PanelToggle}" Margin="2,0" ToolTip="Pull requests"
                                           Checked="PullsToggle_Changed" Unchecked="PullsToggle_Changed">
-                                <TextBlock x:Name="PullsToggleText" Text="PR" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xEA3C;" />
+                                    <TextBlock x:Name="PullsToggleText" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                                </StackPanel>
                             </ToggleButton>
                             <Button x:Name="FetchButton" Style="{StaticResource IconButton}" Content="&#xE895;" ToolTip="Fetch" Margin="2,0" Click="Fetch_Click" />
                             <Button x:Name="PullButton" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Pull (fast-forward only)" Margin="2,0" Click="Pull_Click" />
                             <Button x:Name="PushButton" Style="{StaticResource AccentIconButton}" Content="&#xE898;" ToolTip="Push" Margin="2,0" Click="Push_Click"
                                     ToolTipService.ShowOnDisabled="True" />
-                            </StackPanel>
-                        </DockPanel>
-                        <StackPanel x:Name="HeaderTitle" Orientation="Horizontal" VerticalAlignment="Center" ClipToBounds="True">
-                            <TextBlock x:Name="NameText" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
+                            <Button x:Name="MoreButton" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="More" Margin="2,0"
+                                    Click="More_Click" Visibility="Collapsed" />
+                            <Button x:Name="CloseButton" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Close panel" Margin="2,0,0,0"
+                                    Click="Close_Click" />
+                        </StackPanel>
+                        <DockPanel x:Name="HeaderTitle" LastChildFill="False" VerticalAlignment="Center" ClipToBounds="True" Margin="0,0,6,0">
+                            <TextBlock x:Name="NameText" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             <Border x:Name="ChipBorder" Style="{StaticResource Chip}" Margin="6,0,0,0">
                                 <TextBlock x:Name="ChipText" FontSize="9" Foreground="{StaticResource Brush.TextPrimary}" />
                             </Border>
-                            <TextBlock x:Name="BranchText" Style="{StaticResource Badge}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="110" />
-                            <TextBlock x:Name="AheadText" Style="{StaticResource Badge}" />
-                            <TextBlock x:Name="BehindText" Style="{StaticResource Badge}" />
-                            <TextBlock x:Name="DirtyText" Style="{StaticResource Badge}" ToolTip="changed entries" />
+                            <TextBlock x:Name="BranchText" Style="{StaticResource Badge}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                            <TextBlock x:Name="AheadText" Style="{StaticResource Badge}" ToolTip="Commits to push" />
+                            <TextBlock x:Name="BehindText" Style="{StaticResource Badge}" ToolTip="Commits to pull" />
+                            <TextBlock x:Name="DirtyText" Style="{StaticResource Badge}" ToolTip="Changed entries" />
                             <TextBlock x:Name="GoneText" Style="{StaticResource Badge}" Text="gone" Foreground="{StaticResource Brush.TextTertiary}"
-                                       ToolTip="the upstream branch was deleted on the remote" />
+                                       ToolTip="The upstream branch was deleted on the remote" />
                             <TextBlock x:Name="DivergedText" Style="{StaticResource Badge}" Text="diverged" Foreground="{StaticResource Brush.Danger}"
-                                       ToolTip="branches diverged: rebase or merge in a terminal" />
-                        </StackPanel>
+                                       ToolTip="Branches diverged: rebase or merge in a terminal" />
+                        </DockPanel>
                     </Grid>
                 </Border>
 
@@ -105,7 +105,7 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Width="22" Height="22" FontSize="9"
                                 Content="&#xE711;" Click="DismissError_Click" ToolTip="Dismiss" />
-                        <TextBlock x:Name="ErrorText" Foreground="#FFFFFFFF" Margin="8,3" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="ErrorText" Foreground="{StaticResource Brush.TextPrimary}" Margin="8,3" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="ErrorText_Click" />
                     </DockPanel>
                 </Border>

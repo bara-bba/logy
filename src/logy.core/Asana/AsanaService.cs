@@ -21,6 +21,15 @@ public sealed record AsanaOutcome(IReadOnlyList<string> Done, IReadOnlyList<stri
 /// <summary>An Asana project tickets live in. <see cref="Prefix"/> null = catch-all board.</summary>
 public sealed record AsanaProject(string Gid, string Name, string? Prefix);
 
+/// <summary>One card on a board: <c>[IBOT-1] Feature: …</c> splits into key and title.</summary>
+public sealed record BoardCard(string Gid, string? Key, string Title, string Url, bool Completed);
+
+/// <summary>One board column (an Asana section) with its cards, in board order.</summary>
+public sealed record BoardColumn(string Gid, string Name, IReadOnlyList<BoardCard> Cards);
+
+/// <summary>A repo's Asana board.</summary>
+public sealed record AsanaBoard(AsanaProject Project, IReadOnlyList<BoardColumn> Columns);
+
 /// <summary>
 /// Jira-style ticket flow on Asana, through the enterprise-asana-mcp server.
 /// Settings name one or more portfolios (or a single board). Every project in a portfolio whose
@@ -112,6 +121,67 @@ public sealed partial class AsanaService
     {
         await using var s = await _connect(ct);
         return await LoadProjectsAsync(s, ct, force: true);
+    }
+
+    /// <summary>
+    /// The board of the project named <c>repo: &lt;repoName&gt;</c> in the settings' portfolios, or null when
+    /// there is none. Columns follow the board; an empty "Untitled section" is left out.
+    /// </summary>
+    public async Task<AsanaBoard?> BoardAsync(string repoName, CancellationToken ct)
+    {
+        await using var s = await _connect(ct);
+        var projects = await LoadProjectsAsync(s, ct, force: true);
+        var project = projects.FirstOrDefault(p => p.Name.Equals("repo: " + repoName, StringComparison.OrdinalIgnoreCase));
+        if (project is null)
+        {
+            return null;
+        }
+
+        var sections = Data(await s.CallAsync("asana___GetProjectSections",
+            new Dictionary<string, string> { ["project_gid"] = project.Gid }, ct))
+            .Select(x => (Gid: x?["gid"]?.ToString() ?? "", Name: x?["name"]?.ToString()?.Trim() ?? ""))
+            .Where(x => x.Gid.Length > 0).ToList();
+        var tasks = await s.CallAsync("asana___GetTasksFromProject", new Dictionary<string, string>
+        {
+            ["project_gid"] = project.Gid,
+            ["opt_fields"] = "name,completed,permalink_url,memberships.section.gid,memberships.project.gid",
+        }, ct);
+
+        var cards = sections.ToDictionary(x => x.Gid, _ => new List<BoardCard>());
+        foreach (var t in Data(tasks))
+        {
+            var section = (t?["memberships"] as JsonArray ?? [])
+                .Where(m => m?["project"]?["gid"]?.ToString() is null || m["project"]!["gid"]!.ToString() == project.Gid)
+                .Select(m => m?["section"]?["gid"]?.ToString())
+                .FirstOrDefault(g => g is not null && cards.ContainsKey(g));
+            if (section is null || t?["gid"]?.ToString() is not { } gid)
+            {
+                continue;
+            }
+
+            var (key, title) = TicketRefs.SplitName(t["name"]?.ToString());
+            cards[section].Add(new BoardCard(gid, key, title, t["permalink_url"]?.ToString() ?? "",
+                t["completed"]?.GetValueKind() == System.Text.Json.JsonValueKind.True));
+        }
+
+        var columns = sections
+            .Where(x => !(x.Name.Equals("Untitled section", StringComparison.OrdinalIgnoreCase) && cards[x.Gid].Count == 0))
+            .Select(x => new BoardColumn(x.Gid, x.Name, cards[x.Gid]))
+            .ToList();
+        _sections[project.Gid] = sections.GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Gid, StringComparer.OrdinalIgnoreCase);
+        return new AsanaBoard(project, columns);
+    }
+
+    /// <summary>Comments a commit on one ticket (a commit dropped on a board card).</summary>
+    public async Task LinkCommitAsync(string taskGid, string commentHtml, CancellationToken ct)
+    {
+        await using var s = await _connect(ct);
+        await s.CallAsync("asana___CreateTaskStory", new Dictionary<string, string>
+        {
+            ["task_gid"] = taskGid,
+            ["html_text"] = commentHtml,
+        }, ct);
     }
 
     /// <summary>Finds tickets by key. Keys that do not exist are left out.</summary>

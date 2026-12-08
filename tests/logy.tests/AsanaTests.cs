@@ -266,6 +266,50 @@ public sealed class AsanaTests
         Assert.Equal("true", Assert.Single(fake.Calls, c => c.Tool == "asana___UpdateTask").Args["completed"]);
     }
 
+    // ---- board view ----
+
+    [Theory]
+    [InlineData("[IBOT-1] Feature: grey 0/n", "IBOT-1", "Feature: grey 0/n")]
+    [InlineData("  [logy-5]   Link commits", "LOGY-5", "Link commits")]
+    [InlineData("No key here", null, "No key here")]
+    public void Task_names_split_into_key_and_title(string name, string? key, string title) =>
+        Assert.Equal((key, title), TicketRefs.SplitName(name));
+
+    [Fact]
+    public async Task Board_lists_columns_in_order_and_drops_empty_untitled()
+    {
+        var fake = PortfolioFake()
+            .On("asana___GetProjectSections", """
+                {"data":[{"gid":"u","name":"Untitled section"},{"gid":"b","name":"Backlog"},{"gid":"p","name":"In Progress"},{"gid":"d","name":"Done"}]}
+                """)
+            .On("asana___GetTasksFromProject", """
+                {"data":[
+                  {"gid":"t1","name":"[IBOT-1] Grey 0/n","completed":false,"permalink_url":"https://a/t1","memberships":[{"project":{"gid":"p1"},"section":{"gid":"b"}}]},
+                  {"gid":"t2","name":"[IBOT-2] Done thing","completed":true,"permalink_url":"https://a/t2","memberships":[{"project":{"gid":"other"},"section":{"gid":"u"}},{"project":{"gid":"p1"},"section":{"gid":"d"}}]}
+                ]}
+                """);
+        var board = await Service(fake, board: "https://app.asana.com/0/portfolio/9/1").BoardAsync("trn3-rme-ibot", default);
+
+        Assert.NotNull(board);
+        Assert.Equal("p1", board!.Project.Gid);
+        Assert.Equal(["Backlog", "In Progress", "Done"], board.Columns.Select(c => c.Name));
+        Assert.Equal(new BoardCard("t1", "IBOT-1", "Grey 0/n", "https://a/t1", false), Assert.Single(board.Columns[0].Cards));
+        Assert.True(Assert.Single(board.Columns[2].Cards).Completed);
+    }
+
+    [Fact]
+    public async Task Board_is_null_for_a_repo_without_a_project() =>
+        Assert.Null(await Service(PortfolioFake(), board: "https://app.asana.com/0/portfolio/9/1").BoardAsync("picky", default));
+
+    [Fact]
+    public async Task Linking_a_commit_comments_the_card()
+    {
+        var fake = PortfolioFake();
+        await Service(fake, board: "https://app.asana.com/0/portfolio/9/1").LinkCommitAsync("t1", "<body>c</body>", default);
+        var call = Assert.Single(fake.Calls);
+        Assert.Equal(("asana___CreateTaskStory", "t1"), (call.Tool, call.Args["task_gid"]));
+    }
+
     [Fact]
     public void Posted_commits_round_trip()
     {

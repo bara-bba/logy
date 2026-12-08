@@ -71,6 +71,7 @@ public partial class RepoPanel : UserControl
         ChipBorder.Visibility = repo.Remote.Chip.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _pullSource = PullSource.From(repo.Remote);
         PullsToggle.Visibility = _pullSource is null ? Visibility.Collapsed : Visibility.Visible;
+        BoardButton.Visibility = App.Asana.Enabled ? Visibility.Visible : Visibility.Collapsed;
 
         _debounce = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = Debounce };
         _debounce.Tick += (_, _) =>
@@ -97,6 +98,20 @@ public partial class RepoPanel : UserControl
     }
 
     public event EventHandler? CloseRequested;
+
+    /// <summary>True for the tree inside a board window: no Board button there.</summary>
+    public bool InBoard
+    {
+        get => _inBoard;
+        set
+        {
+            _inBoard = value;
+            BoardButton.Visibility = !value && App.Asana.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private bool _inBoard;
+    private Point? _dragStart;
 
     public RepoInfo Repo { get; }
 
@@ -877,6 +892,7 @@ public partial class RepoPanel : UserControl
 
     private void CommitList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        _dragStart = e.GetPosition(CommitList);
         // Clicking the selected row again clears the selection and hides the pane.
         if (e.OriginalSource is DependencyObject src
             && ItemsControl.ContainerFromElement(CommitList, src) is ListBoxItem { IsSelected: true })
@@ -938,6 +954,38 @@ public partial class RepoPanel : UserControl
         {
             DetailsMessage.Text = ex.Message;
         }
+    }
+
+    // ---- board ----
+
+    private void Board_Click(object sender, RoutedEventArgs e) =>
+        new BoardWindow(Repo) { Owner = Window.GetWindow(this) }.Show();
+
+    /// <summary>Drags a commit row; a board card accepts it (<see cref="CommitDrag.Format"/>).</summary>
+    private void CommitList_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragStart is not { } start)
+        {
+            _dragStart = null;
+            return;
+        }
+
+        var d = e.GetPosition(CommitList) - start;
+        if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        _dragStart = null;
+        if (e.OriginalSource is not DependencyObject src
+            || ItemsControl.ContainerFromElement(CommitList, src) is not ListBoxItem { DataContext: CommitRowViewModel { Row: { } row } vm })
+        {
+            return;
+        }
+
+        var drag = new CommitDrag(Repo.Name, Repo.GitDir, vm.Hash, vm.ShortHash, vm.Subject, row.Commit.Author,
+            CommitLinks.CommitUrl(_pullSource, vm.Hash), CommitLinks.HostName(_pullSource));
+        DragDrop.DoDragDrop(CommitList, new DataObject(CommitDrag.Format, drag), DragDropEffects.Link);
     }
 
     // ---- Asana tickets ----

@@ -70,6 +70,9 @@
                         <DockPanel x:Name="HeaderButtons" Grid.Column="1" VerticalAlignment="Center" LastChildFill="False">
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Close panel" Margin="2,0,0,0" Click="Close_Click" />
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <Button x:Name="BoardButton" Style="{StaticResource TextButton}" Height="26" Padding="8,0" Margin="2,0"
+                                    Content="Board" ToolTip="Open the Asana board next to this tree; drop commits on cards"
+                                    Click="Board_Click" Visibility="Collapsed" />
                             <ToggleButton x:Name="PullsToggle" Style="{StaticResource PanelToggle}" Margin="2,0" ToolTip="Open pull requests"
                                           Checked="PullsToggle_Changed" Unchecked="PullsToggle_Changed">
                                 <TextBlock x:Name="PullsToggleText" Text="PR" />
@@ -113,7 +116,8 @@
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          SelectionMode="Single" SelectionChanged="CommitList_SelectionChanged"
-                         PreviewMouseLeftButtonDown="CommitList_PreviewMouseLeftButtonDown" KeyDown="CommitList_KeyDown">
+                         PreviewMouseLeftButtonDown="CommitList_PreviewMouseLeftButtonDown" KeyDown="CommitList_KeyDown"
+                         PreviewMouseMove="CommitList_PreviewMouseMove">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:CommitRowViewModel}">
                             <Grid Height="22">

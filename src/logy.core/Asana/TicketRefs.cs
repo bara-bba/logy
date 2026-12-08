@@ -67,6 +67,16 @@ public static partial class TicketRefs
     public static IReadOnlyList<string> Keys(IEnumerable<string?> texts) =>
         texts.SelectMany(Parse).Select(r => r.Key).Distinct().ToList();
 
+    [GeneratedRegex(@"^\s*\[([A-Za-z][A-Za-z0-9]*-\d+)\]\s*(.*)$", RegexOptions.Singleline)]
+    private static partial Regex NameRegex();
+
+    /// <summary><c>[IBOT-1] Feature: grey 0/n</c> gives (IBOT-1, "Feature: grey 0/n"); no key gives (null, name).</summary>
+    public static (string? Key, string Title) SplitName(string? taskName)
+    {
+        var m = NameRegex().Match(taskName ?? "");
+        return m.Success ? (m.Groups[1].Value.ToUpperInvariant(), m.Groups[2].Value.Trim()) : (null, (taskName ?? "").Trim());
+    }
+
     /// <summary>True when an Asana task name starts with the key in brackets: <c>[DEMO-4] Bug: …</c>.</summary>
     public static bool NameHasKey(string? taskName, string key) =>
         taskName is not null && taskName.TrimStart().StartsWith($"[{key}]", StringComparison.OrdinalIgnoreCase);

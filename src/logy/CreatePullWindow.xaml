@@ -1,24 +1,40 @@
 <Window x:Class="Logy.CreatePullWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="New pull request" Width="460" Height="560" ResizeMode="NoResize"
+        Title="New pull request" Width="480" SizeToContent="Height" ResizeMode="NoResize"
         WindowStyle="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource Brush.App}" Foreground="{StaticResource Brush.TextPrimary}"
-        FontFamily="Segoe UI" FontSize="12" KeyDown="Window_KeyDown">
+        FontFamily="Segoe UI" FontSize="12" KeyDown="Window_KeyDown" PreviewKeyDown="Window_PreviewKeyDown">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="34" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <Style x:Key="Section" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Brush.TextTertiary}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Margin" Value="0,10,0,4" />
-        </Style>
         <Style x:Key="BranchList" TargetType="ListBox">
-            <Setter Property="Height" Value="96" />
+            <Setter Property="Height" Value="132" />
             <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="IsTextSearchEnabled" Value="True" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter />
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <!-- Long branch names trim with an ellipsis; the full name is in the tool tip. -->
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource PickerItem}">
@@ -54,21 +70,44 @@
                     WindowChrome.IsHitTestVisibleInChrome="True" Click="Cancel_Click" ToolTip="Close" />
         </Grid>
 
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,8,16,14">
-            <TextBlock x:Name="ValidationText" Foreground="{StaticResource Brush.Danger}" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <Button Style="{StaticResource TextButton}" Content="Cancel" Margin="0,0,8,0" Click="Cancel_Click" />
-            <Button Style="{StaticResource AccentTextButton}" Content="Create" Click="Create_Click" />
-        </StackPanel>
+        <!-- Enter creates (Ctrl+Enter inside the description), Esc cancels. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="16,14,16,14">
+            <Button DockPanel.Dock="Right" Style="{StaticResource AccentTextButton}" Click="Create_Click" ToolTip="Create (Enter)">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" />
+                    <TextBlock Text="Create" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource TextButton}" Content="Cancel" Margin="0,0,8,0" Click="Cancel_Click"
+                    ToolTip="Cancel (Esc)" />
+            <TextBlock x:Name="ValidationText" Foreground="{StaticResource Brush.Danger}" FontSize="11" VerticalAlignment="Center"
+                       Margin="0,0,10,0" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
 
         <StackPanel Margin="16,0,16,0">
-            <TextBlock Text="FROM BRANCH" Style="{StaticResource Section}" Margin="0,2,0,4" />
-            <ListBox x:Name="SourceList" Style="{StaticResource BranchList}" SelectionChanged="SourceList_SelectionChanged" />
-            <TextBlock x:Name="TargetLabel" Text="INTO" Style="{StaticResource Section}" />
-            <ListBox x:Name="TargetList" Style="{StaticResource BranchList}" />
-            <TextBlock Text="TITLE" Style="{StaticResource Section}" />
+            <!-- Source and target side by side, joined by an arrow. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="From" Style="{StaticResource SectionLabel}" Margin="0,4,0,6" />
+                <TextBlock x:Name="TargetLabel" Grid.Column="2" Text="Into" Style="{StaticResource SectionLabel}" Margin="0,4,0,6"
+                           TextTrimming="CharacterEllipsis" />
+                <ListBox x:Name="SourceList" Grid.Row="1" Style="{StaticResource BranchList}" SelectionChanged="SourceList_SelectionChanged" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Glyph}" Text="&#xE72A;" HorizontalAlignment="Center"
+                           Foreground="{StaticResource Brush.TextTertiary}" />
+                <ListBox x:Name="TargetList" Grid.Row="1" Grid.Column="2" Style="{StaticResource BranchList}" />
+            </Grid>
+            <TextBlock Text="Title" Style="{StaticResource SectionLabel}" />
             <TextBox x:Name="TitleBox" />
-            <TextBlock Text="DESCRIPTION (optional)" Style="{StaticResource Section}" />
-            <TextBox x:Name="DescriptionBox" Height="72" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+            <TextBlock Text="Description (optional)" Style="{StaticResource SectionLabel}" />
+            <TextBox x:Name="DescriptionBox" Height="80" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                      VerticalScrollBarVisibility="Auto" />
         </StackPanel>
     </DockPanel>

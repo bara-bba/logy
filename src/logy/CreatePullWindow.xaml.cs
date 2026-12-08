@@ -19,7 +19,7 @@ public partial class CreatePullWindow : Window
         InitializeComponent();
         Native.DwmHelper.Apply(this);
         _titleFor = titleFor;
-        TargetLabel.Text = $"INTO (on {remote})";
+        TargetLabel.Text = $"Into (on {remote})";
         SourceList.ItemsSource = sources;
         TargetList.ItemsSource = targets;
         TargetList.SelectedItem = target;
@@ -28,8 +28,16 @@ public partial class CreatePullWindow : Window
         {
             SourceList.ScrollIntoView(SourceList.SelectedItem);
             TargetList.ScrollIntoView(TargetList.SelectedItem);
-            TitleBox.Focus();
-            TitleBox.SelectAll();
+            // Branches are usually preset, so the title is what is left to type.
+            if (SourceList.SelectedItem is null)
+            {
+                SourceList.Focus();
+            }
+            else
+            {
+                TitleBox.Focus();
+                TitleBox.SelectAll();
+            }
         };
     }
 
@@ -52,7 +60,9 @@ public partial class CreatePullWindow : Window
         }
     }
 
-    private void Create_Click(object sender, RoutedEventArgs e)
+    private void Create_Click(object sender, RoutedEventArgs e) => TryCreate();
+
+    private void TryCreate()
     {
         var source = SourceList.SelectedItem as string;
         var target = TargetList.SelectedItem as string;
@@ -72,6 +82,22 @@ public partial class CreatePullWindow : Window
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+
+    /// <summary>Enter creates from anywhere but the description, where Ctrl+Enter does (Enter adds a line).</summary>
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (ctrl || !DescriptionBox.IsKeyboardFocusWithin)
+        {
+            e.Handled = true;
+            TryCreate();
+        }
+    }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {

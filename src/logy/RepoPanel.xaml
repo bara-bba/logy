@@ -278,11 +278,11 @@
                         <Rectangle Height="1" Fill="{StaticResource Brush.Header}" VerticalAlignment="Top" />
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,1,0,0">
                             <StackPanel Margin="10,8">
-                                <DockPanel x:Name="TicketBar" Visibility="Collapsed" Margin="0,0,0,6">
-                                    <Button x:Name="SendTicketsButton" DockPanel.Dock="Right" Style="{StaticResource AccentTextButton}" Height="22"
-                                            Content="Send to Asana" Click="SendTickets_Click"
-                                            ToolTip="Comment this commit on its tickets and move them on the board" />
-                                    <TextBlock x:Name="TicketStatus" DockPanel.Dock="Right" FontSize="10" VerticalAlignment="Center" Margin="6,0"
+                                <DockPanel x:Name="TicketBar" Visibility="Collapsed" Margin="0,0,0,4">
+                                    <Button x:Name="SendTicketsButton" DockPanel.Dock="Right" Style="{StaticResource AccentIconButton}" Width="24" Height="24" VerticalAlignment="Top"
+                                            Content="&#xE724;" Click="SendTickets_Click" ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Send to Asana: comment this commit on its tickets and move them on the board" />
+                                    <TextBlock x:Name="TicketStatus" DockPanel.Dock="Right" FontSize="10" VerticalAlignment="Top" Margin="6,5,6,0"
                                                Foreground="{StaticResource Brush.TextTertiary}" TextTrimming="CharacterEllipsis" />
                                     <WrapPanel x:Name="TicketChips" />
                                 </DockPanel>

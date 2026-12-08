@@ -1114,21 +1114,31 @@ public partial class RepoPanel : UserControl
             {
                 Content = r.Verb == TicketVerb.Close ? key + " ✓" : key,
                 Style = (Style)FindResource("TextButton"),
-                Height = 22,
-                Margin = new Thickness(0, 0, 4, 0),
-                ToolTip = r.Verb == TicketVerb.Close ? $"closes {key}: open it in Asana" : $"open {key} in Asana",
+                Height = 24,
+                Padding = new Thickness(8, 0, 8, 0),
+                FontSize = 11,
+                Margin = new Thickness(0, 0, 4, 4),
+                ToolTip = r.Verb == TicketVerb.Close ? $"Closes {key}: open it in Asana" : $"Open {key} in Asana",
             };
             b.Click += async (_, _) => await OpenTicketAsync(key);
             TicketChips.Children.Add(b);
         }
 
-        var sent = PostedCommits.Load(Repo.GitDir).Contains(row.Hash);
-        SendTicketsButton.Content = sent ? "Sent" : "Send to Asana";
-        SendTicketsButton.ToolTip = sent
-            ? "already commented on its tickets"
-            : "Comment this commit on its tickets and move them on the board";
-        SendTicketsButton.IsEnabled = !sent && !_asanaBusy;
+        SetTicketSent(PostedCommits.Load(Repo.GitDir).Contains(row.Hash));
         TicketBar.Visibility = Visibility.Visible;
+    }
+
+    private bool _ticketSent;
+
+    /// <summary>Send icon while the commit can still be sent; a check once it is on its tickets.</summary>
+    private void SetTicketSent(bool sent)
+    {
+        _ticketSent = sent;
+        SendTicketsButton.Content = sent ? "\uE73E" : "\uE724";
+        SendTicketsButton.ToolTip = sent
+            ? "Sent: already commented on its tickets"
+            : "Send to Asana: comment this commit on its tickets and move them on the board";
+        SendTicketsButton.IsEnabled = !sent && !_asanaBusy;
     }
 
     private async Task OpenTicketAsync(string key)
@@ -1191,7 +1201,7 @@ public partial class RepoPanel : UserControl
                 PostedCommits.Add(Repo.GitDir, row.Hash);
                 if (ReferenceEquals(_ticketRow, row))
                 {
-                    SendTicketsButton.Content = "Sent";
+                    SetTicketSent(true);
                 }
             }
 
@@ -1251,7 +1261,7 @@ public partial class RepoPanel : UserControl
         finally
         {
             _asanaBusy = false;
-            SendTicketsButton.IsEnabled = SendTicketsButton.Content as string != "Sent";
+            SendTicketsButton.IsEnabled = !_ticketSent;
         }
     }
 

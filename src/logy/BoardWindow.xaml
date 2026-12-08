@@ -29,8 +29,6 @@
                            Foreground="{StaticResource Brush.TextTertiary}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button x:Name="OpenButton" Style="{StaticResource CaptionButton}" Content="&#xE8A7;" ToolTip="Open the project in Asana"
-                        Click="Open_Click" IsEnabled="False" />
                 <Button x:Name="RefreshButton" Style="{StaticResource CaptionButton}" Content="&#xE72C;" ToolTip="Reload the board"
                         Click="Refresh_Click" />
                 <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimize" Click="Minimize_Click" />
@@ -49,7 +47,8 @@
             <ContentControl x:Name="TreeHost" Grid.Column="0" />
             <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext" />
             <Grid Grid.Column="2">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              SizeChanged="BoardScroll_SizeChanged">
                     <StackPanel x:Name="Columns" Orientation="Horizontal" />
                 </ScrollViewer>
                 <TextBlock x:Name="BoardMessage" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420"

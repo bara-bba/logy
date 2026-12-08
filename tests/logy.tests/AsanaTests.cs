@@ -301,6 +301,20 @@ public sealed class AsanaTests
     public async Task Board_is_null_for_a_repo_without_a_project() =>
         Assert.Null(await Service(PortfolioFake(), board: "https://app.asana.com/0/portfolio/9/1").BoardAsync("picky", default));
 
+    [Theory]
+    [InlineData(true, false, "true")]
+    [InlineData(false, true, "false")]
+    [InlineData(false, false, null)]
+    public async Task Moving_a_card_sets_complete_only_across_done(bool toDone, bool fromDone, string? completed)
+    {
+        var fake = PortfolioFake();
+        await Service(fake, board: "https://app.asana.com/0/portfolio/9/1").MoveCardAsync("t1", "s9", toDone, fromDone, default);
+        var move = Assert.Single(fake.Calls, c => c.Tool == "asana___AddTaskToSection");
+        Assert.Equal(("s9", "t1"), (move.Args["section_gid"], move.Args["task"]));
+        var update = fake.Calls.Where(c => c.Tool == "asana___UpdateTask").Select(c => c.Args["completed"]).SingleOrDefault();
+        Assert.Equal(completed, update);
+    }
+
     [Fact]
     public async Task Linking_a_commit_comments_the_card()
     {

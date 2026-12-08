@@ -26,7 +26,9 @@ ticket to Done also marks it complete.
   the PR title, description and the commits it brings. Tickets only move right, never back.
 - **Board** in a repo header opens a window with the repo's tree on the left and its Asana board
   (`repo: <folder name>` in the portfolio) in the main area. Drag a commit from the tree onto a card to
-  link it: logy comments the commit, with its link, on that ticket. Click a card to open it in Asana.
+  link it: logy comments the commit, with its link, on that ticket. Drag a card to another column to
+  move it (into Done marks it complete, out of Done reopens it). Click a card to open it in Asana.
+  Columns are coloured by status and share the window width.
   The board loads on open and on refresh only.
 - logy talks to Asana through enterprise-asana-mcp (Midway login, no token in logy). The server starts
   for each click and stops after it. Default command: `wsl.exe -d AmazonWSL -- bash -ic enterprise-asana-mcp`

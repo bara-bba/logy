@@ -173,6 +173,28 @@ public sealed partial class AsanaService
         return new AsanaBoard(project, columns);
     }
 
+    /// <summary>
+    /// Moves a card to another board column (a card dragged in the board window). Dropping in Done marks the
+    /// ticket complete; dragging it out of Done reopens it. Manual moves may go left, unlike commit updates.
+    /// </summary>
+    public async Task MoveCardAsync(string taskGid, string sectionGid, bool toDone, bool fromDone, CancellationToken ct)
+    {
+        await using var s = await _connect(ct);
+        await s.CallAsync("asana___AddTaskToSection", new Dictionary<string, string>
+        {
+            ["section_gid"] = sectionGid,
+            ["task"] = taskGid,
+        }, ct);
+        if (toDone != fromDone)
+        {
+            await s.CallAsync("asana___UpdateTask", new Dictionary<string, string>
+            {
+                ["task_gid"] = taskGid,
+                ["completed"] = toDone ? "true" : "false",
+            }, ct);
+        }
+    }
+
     /// <summary>Comments a commit on one ticket (a commit dropped on a board card).</summary>
     public async Task LinkCommitAsync(string taskGid, string commentHtml, CancellationToken ct)
     {

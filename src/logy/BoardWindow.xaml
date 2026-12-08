@@ -15,20 +15,20 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Title bar: project name, status, refresh, open in Asana, window buttons. -->
+        <!-- Title bar: project name, status, reload, window buttons. -->
         <Grid Grid.Row="0" Background="Transparent">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+            <!-- DockPanel, not StackPanel, so a long status trims before it reaches the buttons. -->
+            <DockPanel VerticalAlignment="Center" Margin="10,0,12,0">
                 <Image Source="app.ico" Width="16" Height="16" />
-                <TextBlock x:Name="TitleText" Text="board" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Text="Board" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="StatusText" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="11"
                            Foreground="{StaticResource Brush.TextTertiary}" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+            </DockPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button x:Name="RefreshButton" Style="{StaticResource CaptionButton}" Content="&#xE72C;" ToolTip="Reload the board"
                         Click="Refresh_Click" />
                 <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimize" Click="Minimize_Click" />

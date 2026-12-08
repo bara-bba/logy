@@ -159,6 +159,14 @@ public partial class BoardWindow : Window
             list.Children.Add(CardView(card, col.Name));
         }
 
+        if (cards.Count == 0)
+        {
+            list.Children.Add(new TextBlock
+            {
+                Text = "No tasks", FontSize = 11, Foreground = Res("Brush.TextTertiary"), Margin = new Thickness(4, 2, 4, 8),
+            });
+        }
+
         var header = new DockPanel { Margin = new Thickness(10, 8, 10, 8) };
         var count = new Border
         {

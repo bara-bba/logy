@@ -174,57 +174,100 @@
                 <!-- Pull request view (replaces the commit list while PR is on). -->
                 <DockPanel x:Name="PullView" Grid.Row="2" Visibility="Collapsed">
                     <DockPanel DockPanel.Dock="Top" Margin="8,6,8,4">
-                        <Button x:Name="NewPullButton" DockPanel.Dock="Left" Style="{StaticResource AccentTextButton}" Height="24"
-                                Content="New pull request" Click="NewPull_Click" />
+                        <Button x:Name="NewPullButton" DockPanel.Dock="Left" Style="{StaticResource AccentIconButton}" Content="&#xE710;"
+                                ToolTip="New pull request" Click="NewPull_Click" />
+                        <Button x:Name="ReloadPullsButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE72C;"
+                                ToolTip="Reload pull requests" Click="ReloadPulls_Click" />
                         <TextBlock x:Name="PullStatus" Foreground="{StaticResource Brush.TextTertiary}" FontSize="10"
-                                   VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                                   VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <TextBlock x:Name="PullMessage" DockPanel.Dock="Top" Foreground="{StaticResource Brush.TextTertiary}" Margin="12,6"
                                TextWrapping="Wrap" Visibility="Collapsed" />
-                <ListBox x:Name="PullList" Background="Transparent" BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single"
-                         SelectionChanged="PullList_SelectionChanged" KeyDown="PullList_KeyDown">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource CommitItem}">
-                            <Setter Property="Height" Value="42" />
-                            <Setter Property="Cursor" Value="Hand" />
-                            <Setter Property="ToolTip" Value="{Binding Tooltip}" />
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type local:PullRowViewModel}">
-                            <StackPanel Margin="10,4,8,4">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Age}" FontSize="10" Foreground="{StaticResource Brush.TextTertiary}" Margin="6,0,0,0" />
-                                    <TextBlock FontSize="11" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource Brush.TextTertiary}" />
-                                        <Run Text="{Binding Title, Mode=OneWay}" />
+                    <ListBox x:Name="PullList" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single"
+                             SelectionChanged="PullList_SelectionChanged" KeyDown="PullList_KeyDown">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource CommitItem}">
+                                <Setter Property="Height" Value="42" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="ToolTip" Value="{Binding Tooltip}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:PullRowViewModel}">
+                                <!-- Line 1: draft chip, #id, title, age. Line 2: source → target, author. -->
+                                <Grid Margin="10,4,8,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Style="{StaticResource Chip}" Margin="0,0,5,0" Visibility="{Binding DraftVisibility}">
+                                            <TextBlock Text="draft" FontSize="9" Foreground="{StaticResource Brush.TextSecondary}" />
+                                        </Border>
+                                        <TextBlock FontSize="11" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Number, Mode=OneWay}" Foreground="{StaticResource Brush.TextTertiary}" />
+                                            <Run Text="{Binding Title, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Age}" FontSize="10" Foreground="{StaticResource Brush.TextTertiary}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                    <TextBlock Grid.Row="1" FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                               Foreground="{StaticResource Brush.TextSecondary}">
+                                        <Run Text="{Binding Source, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" Foreground="{StaticResource Brush.TextTertiary}" /><Run Text="{Binding Target, Mode=OneWay}" />
                                     </TextBlock>
-                                </DockPanel>
-                                <TextBlock Text="{Binding Line2}" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Author}" FontSize="10" Foreground="{StaticResource Brush.TextTertiary}"
+                                               HorizontalAlignment="Right" Margin="6,2,0,0" MaxWidth="100" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </DockPanel>
 
-                <!-- Selected pull request: description and actions. -->
+                <!-- Selected pull request: title, source → target, author and age, description; actions on
+                     one row (primary merge with the host's default method, other methods in its menu). -->
                 <Border x:Name="PullPane" Grid.Row="3" Height="170" Background="{StaticResource Brush.Card}" Visibility="Collapsed">
                     <Grid>
                         <Rectangle Height="1" Fill="{StaticResource Brush.Header}" VerticalAlignment="Top" />
                         <DockPanel Margin="10,8,10,8">
-                            <WrapPanel x:Name="PullActions" DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                                <Button x:Name="ApproveButton" Style="{StaticResource TextButton}" Height="24" Content="Approve"
-                                        Margin="0,0,6,4" Click="Approve_Click" />
-                                <StackPanel x:Name="MergeButtons" Orientation="Horizontal" />
-                                <Button Style="{StaticResource TextButton}" Height="24" Content="Open" Margin="0,0,0,4"
-                                        Click="OpenPull_Click" ToolTip="Open in the browser" />
-                            </WrapPanel>
+                            <DockPanel x:Name="PullActions" DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Button x:Name="OpenPullButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A7;"
+                                        Margin="4,0,0,0" ToolTip="Open in the browser" Click="OpenPull_Click" />
+                                <Button x:Name="ApproveButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE73E;"
+                                        Margin="4,0,0,0" ToolTip="Approve" Click="Approve_Click" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                    <Button x:Name="MergeButton" Style="{StaticResource AccentTextButton}" Height="26" Padding="10,0" Click="Merge_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" Text="&#xEA3C;" />
+                                            <TextBlock x:Name="MergeLabel" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="MergeMenuButton" Style="{StaticResource AccentIconButton}" Width="22" FontSize="9" Margin="1,0,0,0"
+                                            Content="&#xE70D;" ToolTip="Other merge methods" Click="MergeMenu_Click" />
+                                </StackPanel>
+                            </DockPanel>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
-                                    <TextBlock x:Name="PullTitle" FontWeight="SemiBold" FontSize="11" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="PullLine2" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="PullDescription" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                    <TextBlock x:Name="PullTitle" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                                    <DockPanel LastChildFill="False" Margin="0,5,0,0">
+                                        <Border Style="{StaticResource Chip}" Background="{StaticResource Brush.Button}" Padding="5,1">
+                                            <TextBlock x:Name="PullSourceText" FontFamily="{StaticResource Font.Mono}" FontSize="10" MaxWidth="150"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72A;" FontSize="10" Margin="6,0"
+                                                   Foreground="{StaticResource Brush.TextTertiary}" />
+                                        <Border Style="{StaticResource Chip}" Background="{StaticResource Brush.Button}" Padding="5,1">
+                                            <TextBlock x:Name="PullTargetText" FontFamily="{StaticResource Font.Mono}" FontSize="10" MaxWidth="150"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                    </DockPanel>
+                                    <TextBlock x:Name="PullLine2" FontSize="10" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,5,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="PullDescription" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>

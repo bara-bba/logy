@@ -740,38 +740,64 @@ public partial class RepoPanel : UserControl
 
         PullPane.Visibility = Visibility.Visible;
         PullTitle.Text = $"#{pr.Id} {pr.Title}";
-        PullLine2.Text = string.Join(" · ", new[] { pr.Author, $"{pr.SourceBranch} → {pr.TargetBranch}" }.Where(x => x.Trim().Length > 1));
+        PullSourceText.Text = pr.SourceBranch;
+        PullTargetText.Text = pr.TargetBranch;
+        var row = PullList.SelectedItem as PullRowViewModel;
+        PullLine2.Text = string.Join(" · ", new[]
+        {
+            pr.IsDraft ? "draft" : "",
+            pr.Author,
+            row is { Age.Length: > 0 } ? "updated " + row.Age : "",
+        }.Where(x => x.Trim().Length > 0));
         PullDescription.Text = pr.Description.Trim();
         PullDescription.Visibility = pr.Description.Trim().Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        MergeButtons.Children.Clear();
-        foreach (var m in MergeMethods.For(_pullSource.Kind))
+        _mergeMethods = MergeMethods.For(_pullSource.Kind);
+        var first = _mergeMethods[0];
+        MergeLabel.Text = Capitalise(MergeMethods.Label(first));
+        MergeButton.ToolTip = $"Merge into {pr.TargetBranch} ({MergeMethods.Label(first)})";
+        MergeMenuButton.Visibility = _mergeMethods.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        SetPullActionsEnabled(!_pullBusy);
+    }
+
+    private IReadOnlyList<MergeMethod> _mergeMethods = [];
+
+    private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    private async void Merge_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mergeMethods.Count > 0)
         {
-            var first = MergeButtons.Children.Count == 0;
-            var b = new Button
-            {
-                Content = first ? $"Merge ({MergeMethods.Label(m)})" : MergeMethods.Label(m),
-                Style = (Style)FindResource(first ? "AccentTextButton" : "TextButton"),
-                Height = 24,
-                Margin = new Thickness(0, 0, 6, 4),
-                ToolTip = $"Merge into {pr.TargetBranch} with {MergeMethods.Label(m)}",
-            };
-            b.Click += async (_, _) => await MergeAsync(m);
-            MergeButtons.Children.Add(b);
+            await MergeAsync(_mergeMethods[0]);
+        }
+    }
+
+    /// <summary>Every merge method the host supports; the default (the main button's) is ticked.</summary>
+    private void MergeMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var target = SelectedPull?.TargetBranch ?? "";
+        var menu = new ContextMenu { PlacementTarget = MergeButton, Placement = PlacementMode.Bottom };
+        foreach (var m in _mergeMethods)
+        {
+            var method = m;
+            var item = MenuEntry(m == _mergeMethods[0] ? "\uE73E" : "", Capitalise(MergeMethods.Label(m)), true,
+                async (_, _) => await MergeAsync(method));
+            item.ToolTip = $"Merge into {target} ({MergeMethods.Label(m)})";
+            menu.Items.Add(item);
         }
 
-        SetPullActionsEnabled(!_pullBusy);
+        menu.IsOpen = true;
     }
 
     private void SetPullActionsEnabled(bool on)
     {
         NewPullButton.IsEnabled = on;
         ApproveButton.IsEnabled = on;
-        foreach (var b in MergeButtons.Children.OfType<Button>())
-        {
-            b.IsEnabled = on;
-        }
+        MergeButton.IsEnabled = on;
+        MergeMenuButton.IsEnabled = on;
     }
+
+    private void ReloadPulls_Click(object sender, RoutedEventArgs e) => _ = LoadPullsAsync();
 
     private void OpenPull_Click(object sender, RoutedEventArgs e)
     {

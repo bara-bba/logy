@@ -58,7 +58,7 @@
                         <TextBlock Text="&#xE710;" FontFamily="{StaticResource Font.Icons}" FontSize="14"
                                    Foreground="{DynamicResource Brush.OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="add repo" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
+                    <TextBlock Text="Add repo" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,8,0,0"
                                HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
@@ -67,8 +67,26 @@
                    AllowsTransparency="True" Opened="Picker_Opened" Closed="Picker_Closed">
                 <Border Width="280" Height="400" Background="{StaticResource Brush.Card}" CornerRadius="6" Padding="6">
                     <DockPanel>
-                        <TextBox x:Name="PickerFilter" DockPanel.Dock="Top" Margin="0,0,0,6" TextChanged="PickerFilter_TextChanged"
-                                 PreviewKeyDown="PickerFilter_PreviewKeyDown" />
+                        <!-- Filter box with a search glyph and a hint while empty. -->
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBox x:Name="PickerFilter" Padding="28,4,6,4" TextChanged="PickerFilter_TextChanged"
+                                     PreviewKeyDown="PickerFilter_PreviewKeyDown" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" Margin="9,0,0,0" HorizontalAlignment="Left"
+                                       Foreground="{StaticResource Brush.TextTertiary}" IsHitTestVisible="False" />
+                            <TextBlock Text="Filter repos" Margin="30,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Foreground="{StaticResource Brush.TextTertiary}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=PickerFilter}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
                         <TextBlock x:Name="PickerEmpty" DockPanel.Dock="Top" Foreground="{StaticResource Brush.TextTertiary}"
                                    Margin="4" TextWrapping="Wrap" Visibility="Collapsed" />
                         <ListBox x:Name="PickerList" Background="Transparent" BorderThickness="0"
@@ -82,7 +100,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                         <Border Style="{StaticResource Chip}" Margin="6,0,0,0" Visibility="{Binding ChipVisibility}">
                                             <TextBlock Text="{Binding Chip}" FontSize="9" />
                                         </Border>

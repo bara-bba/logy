@@ -16,7 +16,12 @@
         <TextBlock x:Name="MessageText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
             <Button Style="{StaticResource TextButton}" Content="Later" Margin="0,0,8,0" Click="Later_Click" />
-            <Button Style="{StaticResource AccentTextButton}" Content="Update" Click="Update_Click" />
+            <Button Style="{StaticResource AccentTextButton}" Click="Update_Click" ToolTip="Download the update and restart logy">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
+                    <TextBlock Text="Update" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
         </StackPanel>
     </Grid>
 </Window>

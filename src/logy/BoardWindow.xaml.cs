@@ -373,7 +373,7 @@ public partial class BoardWindow : Window
     private async Task LinkAsync(BoardCard card, CommitDrag drag, TextBlock linked)
     {
         var name = card.Key ?? card.Title;
-        if (MessageBox.Show(this, $"Link commit {drag.ShortHash} \"{drag.Subject}\" to {name}?\n\nlogy comments the commit, with its {drag.Host} link, on the ticket.",
+        if (DialogWindow.Show(this, $"Link commit {drag.ShortHash} \"{drag.Subject}\" to {name}?\n\nlogy comments the commit, with its {drag.Host} link, on the ticket.",
                 "logy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;

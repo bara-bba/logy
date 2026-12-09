@@ -333,7 +333,7 @@ public partial class MainWindow : Window
             var busy = Panels.FirstOrDefault(p => p.RunningCommand is not null);
             if (busy is not null)
             {
-                var answer = MessageBox.Show(this, $"{busy.RunningCommand} is running in {busy.Repo.Name}. Quit anyway?",
+                var answer = DialogWindow.Show(this, $"{busy.RunningCommand} is running in {busy.Repo.Name}. Quit anyway?",
                     "logy", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
                 {

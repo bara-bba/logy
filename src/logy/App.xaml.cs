@@ -52,14 +52,14 @@ public partial class App : Application
         ApplyAccent(Settings.AccentOrDefault());
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show(args.Exception.Message, "logy", MessageBoxButton.OK, MessageBoxImage.Error);
+            DialogWindow.Show(args.Exception.Message, "logy", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 
         GitAvailable = Git.IsAvailableAsync().GetAwaiter().GetResult();
         if (!GitAvailable)
         {
-            MessageBox.Show("git not found on PATH", "logy", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DialogWindow.Show("git not found on PATH", "logy", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         var window = new MainWindow();

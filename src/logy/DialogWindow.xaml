@@ -1,0 +1,26 @@
+<Window x:Class="Logy.DialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="logy" Width="400" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStyle="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Brush.Card}" Foreground="{StaticResource Brush.TextPrimary}"
+        FontFamily="Segoe UI" FontSize="12" KeyDown="Window_KeyDown">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="34" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <DockPanel>
+        <!-- Caption: icon, title and close, like the other logy windows. -->
+        <Grid DockPanel.Dock="Top" Height="34" Background="{StaticResource Brush.Header}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <TextBlock x:Name="IconText" Style="{StaticResource Glyph}" FontSize="14" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleText" Text="logy" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" HorizontalAlignment="Right"
+                    WindowChrome.IsHitTestVisibleInChrome="True" Click="Close_Click" ToolTip="Close" />
+        </Grid>
+
+        <StackPanel x:Name="Buttons" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,4,16,16" />
+
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="12" LineHeight="18" Margin="16,16,16,12" />
+    </DockPanel>
+</Window>

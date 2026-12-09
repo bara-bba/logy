@@ -519,7 +519,7 @@ public partial class RepoPanel : UserControl
                 return;
             }
 
-            var ok = MessageBox.Show(Window.GetWindow(this)!, $"Publish {branch} to {remote}?", "logy",
+            var ok = DialogWindow.Show(Window.GetWindow(this)!, $"Publish {branch} to {remote}?", "logy",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (ok != MessageBoxResult.Yes)
             {
@@ -847,7 +847,7 @@ public partial class RepoPanel : UserControl
         if (local is not null && local != onRemote)
         {
             var what = onRemote is null ? $"{input.Source} is not on {remote} yet." : $"{input.Source} has commits that are not on {remote}.";
-            if (MessageBox.Show(Window.GetWindow(this)!, $"{what} Push it first?", "logy", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            if (DialogWindow.Show(Window.GetWindow(this)!, $"{what} Push it first?", "logy", MessageBoxButton.YesNo, MessageBoxImage.Question)
                 != MessageBoxResult.Yes)
             {
                 return;
@@ -893,7 +893,7 @@ public partial class RepoPanel : UserControl
             return;
         }
 
-        if (MessageBox.Show(Window.GetWindow(this)!, $"Approve #{pr.Id} \"{pr.Title}\"?", "logy", MessageBoxButton.YesNo, MessageBoxImage.Question)
+        if (DialogWindow.Show(Window.GetWindow(this)!, $"Approve #{pr.Id} \"{pr.Title}\"?", "logy", MessageBoxButton.YesNo, MessageBoxImage.Question)
             != MessageBoxResult.Yes)
         {
             return;
@@ -919,7 +919,7 @@ public partial class RepoPanel : UserControl
         }
 
         var q = $"Merge #{pr.Id} \"{pr.Title}\" into {pr.TargetBranch} ({MergeMethods.Label(method)})?\n\nThis changes {pr.TargetBranch} on the remote.";
-        if (MessageBox.Show(Window.GetWindow(this)!, q, "logy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        if (DialogWindow.Show(Window.GetWindow(this)!, q, "logy", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             return;
         }
@@ -1171,7 +1171,7 @@ public partial class RepoPanel : UserControl
         var refs = _ticketRefs;
         var plan = string.Join("\n", refs.Select(r =>
             $"{r.Key} → {(r.Verb == TicketVerb.Close ? AsanaService.InReview : AsanaService.InProgress)}"));
-        if (MessageBox.Show(Window.GetWindow(this)!, $"Comment commit {row.ShortHash} on Asana and move:\n\n{plan}", "logy",
+        if (DialogWindow.Show(Window.GetWindow(this)!, $"Comment commit {row.ShortHash} on Asana and move:\n\n{plan}", "logy",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
             return;
@@ -1182,7 +1182,7 @@ public partial class RepoPanel : UserControl
         {
             var onRemote = await GitAsync(["branch", "-r", "--contains", row.Hash], false, _life.Token);
             if (onRemote.Ok && onRemote.StdOut.Trim().Length == 0
-                && MessageBox.Show(Window.GetWindow(this)!,
+                && DialogWindow.Show(Window.GetWindow(this)!,
                     $"{row.ShortHash} is not pushed yet, so its {CommitLinks.HostName(_pullSource)} link will not open until you push. Send anyway?",
                     "logy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
@@ -1224,7 +1224,7 @@ public partial class RepoPanel : UserControl
             return;
         }
 
-        if (MessageBox.Show(Window.GetWindow(this)!,
+        if (DialogWindow.Show(Window.GetWindow(this)!,
                 $"Move {string.Join(", ", keys)} to {column} on Asana and comment the pull request link?", "logy",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {

@@ -272,6 +272,22 @@ public partial class SettingsWindow : Window
         return "#" + h;
     }
 
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        UpdateStatus.Text = "checking…";
+        UpdateStatus.Visibility = Visibility.Visible;
+        try
+        {
+            UpdateStatus.Text = await App.CheckForUpdatesAsync(this, manual: true);
+            UpdateStatus.ToolTip = UpdateStatus.Text;
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Window_KeyDown(object sender, KeyEventArgs e)

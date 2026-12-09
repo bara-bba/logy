@@ -66,7 +66,7 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        _ = CheckForUpdatesAsync(window);
+        _ = CheckForUpdatesAsync(window, manual: false);
     }
 
     /// <summary>Saves only the fields <paramref name="change"/> touches and mirrors them in memory.</summary>
@@ -107,35 +107,41 @@ public partial class App : Application
         return brush;
     }
 
-    /// <summary>One check per start (D11). Not installed via Velopack, offline or no release: silent.</summary>
-    private static async Task CheckForUpdatesAsync(Window owner)
+    /// <summary>
+    /// Checks GitHub Releases for a newer logy and offers it. At startup (<paramref name="manual"/> false) it is one
+    /// silent check (D11): not installed, offline or no release says nothing. From Settings it returns a short
+    /// status line instead ("up to date", "could not check: …") for the caller to show.
+    /// </summary>
+    public static async Task<string> CheckForUpdatesAsync(Window owner, bool manual)
     {
         try
         {
             var manager = new UpdateManager(new GithubSource(RepositoryUrl, null, false));
             if (!manager.IsInstalled)
             {
-                return;
+                return "this copy is not installed, so it cannot update itself";
             }
 
             var update = await manager.CheckForUpdatesAsync();
             if (update is null)
             {
-                return;
+                return $"logy {Version} is up to date";
             }
 
             var version = update.TargetFullRelease.Version.ToString();
             if (!UpdatePromptWindow.Ask(owner, version))
             {
-                return;
+                return $"logy {version} is available";
             }
 
             await manager.DownloadUpdatesAsync(update);
             manager.ApplyUpdatesAndRestart(update);
+            return $"installing logy {version}…";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Errors are ignored silently (design doc 6.6).
+            // At startup errors stay silent (design doc 6.6); a manual check says what went wrong.
+            return manual ? "could not check: " + ex.Message : "";
         }
     }
 }

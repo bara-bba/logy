@@ -15,7 +15,20 @@
                     WindowChrome.IsHitTestVisibleInChrome="True" Click="Close_Click" ToolTip="Close" />
         </Grid>
 
-        <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Foreground="{StaticResource Brush.TextTertiary}" FontSize="11" Margin="16,18,16,14" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="16,18,16,14">
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource TextButton}" Click="CheckUpdates_Click"
+                    ToolTip="Look for a newer logy on GitHub Releases">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" />
+                    <TextBlock Text="Check for updates" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="VersionText" Foreground="{StaticResource Brush.TextTertiary}" FontSize="11" />
+                <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource Brush.TextTertiary}" FontSize="11" Margin="0,2,0,0"
+                           TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+            </StackPanel>
+        </DockPanel>
 
         <StackPanel Margin="16,0,16,0">
             <TextBlock Text="Root folder" Style="{StaticResource SectionLabel}" Margin="0,4,0,6" />

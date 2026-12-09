@@ -1,27 +1,51 @@
 <Window x:Class="Logy.UpdatePromptWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="logy update" Width="360" Height="140" ResizeMode="NoResize"
+        Title="logy update" Width="380" SizeToContent="Height" ResizeMode="NoResize"
         WindowStyle="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource Brush.Card}" Foreground="{StaticResource Brush.TextPrimary}"
-        FontFamily="Segoe UI" FontSize="12">
+        FontFamily="Segoe UI" FontSize="12" KeyDown="Window_KeyDown">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="140" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+        <WindowChrome CaptionHeight="34" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
-    <Grid Margin="18">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <TextBlock x:Name="MessageText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
-            <Button Style="{StaticResource TextButton}" Content="Later" Margin="0,0,8,0" Click="Later_Click" />
-            <Button Style="{StaticResource AccentTextButton}" Click="Update_Click" ToolTip="Download the update and restart logy">
+    <DockPanel>
+        <!-- Caption, same as the other logy dialogs. -->
+        <Grid DockPanel.Dock="Top" Height="34" Background="{StaticResource Brush.Header}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Image Source="app.ico" Width="16" Height="16" />
+                <TextBlock Text="Update available" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" HorizontalAlignment="Right"
+                    WindowChrome.IsHitTestVisibleInChrome="True" Click="Later_Click" ToolTip="Later" />
+        </Grid>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="16,4,16,16">
+            <Button Style="{StaticResource TextButton}" Content="Later" MinWidth="72" Margin="0,0,8,0" Click="Later_Click" IsCancel="True" />
+            <Button Style="{StaticResource AccentTextButton}" MinWidth="96" Click="Update_Click" IsDefault="True"
+                    ToolTip="Download the update and restart logy">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
                     <TextBlock Text="Update" Margin="6,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
         </StackPanel>
-    </Grid>
+
+        <!-- Body: new version large, current version and release notes below. -->
+        <Grid Margin="16,16,16,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Width="36" Height="36" CornerRadius="18" Background="{StaticResource Brush.Button}" VerticalAlignment="Top">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                <TextBlock x:Name="MessageText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="CurrentText" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" Margin="0,3,0,0" />
+                <TextBlock FontSize="11" Margin="0,8,0,0">
+                    <Hyperlink x:Name="NotesLink" Foreground="{StaticResource Brush.TextSecondary}" Click="Notes_Click">What's new</Hyperlink>
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
 </Window>

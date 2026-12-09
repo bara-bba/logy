@@ -12,7 +12,7 @@ namespace Logy;
 
 public partial class App : Application
 {
-    private const string RepositoryUrl = "https://github.com/bara-bba/logy";
+    public const string RepositoryUrl = "https://github.com/bara-bba/logy";
 
     public static SettingsStore Store { get; } = new(new JsonStore(JsonStore.DefaultFolder));
 
